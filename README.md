@@ -159,6 +159,8 @@ The scanned token and every case are turned into a normalised vector with these 
 
 Similarity is `1 − 1.5 × weighted Euclidean distance`, shown as a percentage. The top 3 matches are returned. Each match lists **shared traits** and **key differences** (for example “far less liquidity: $650 vs ~$10M”), so users can see why it matched. If the scanned token is itself in the library, the report says so and excludes it from its own matches.
 
+**Scale is computed, not hard-coded.** Case descriptions never claim a fixed size (such as “grew into the billions”). Each analog card shows a live **scale note** instead. It compares the analog's estimated peak market cap (CoinGecko ATH × circulating supply) with the scanned token's estimated peak, or its current market cap when no ATH is available. For example: *“Fartcoin peaked at a ~$2.48B market cap; this token's peak was ~$451K — about 5,499× smaller. The pattern matches; the size doesn't.”* When the gap is 10× or more, it is also listed under the key differences.
+
 ### On-chain attestation
 
 `POST /api/actions/autopsy` builds an unsigned **legacy transaction** with a single Memo instruction, signed by the user's wallet as fee payer. Example memo:

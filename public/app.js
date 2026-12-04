@@ -176,6 +176,7 @@ function render(r) {
       ${a.traits.same.length ? `<div class="small muted">${T('same')}</div><ul>${a.traits.same.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${a.traits.diff.length ? `<div class="small muted">${T('diff')}</div><ul>${a.traits.diff.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <div class="lesson">💡 ${esc(a.lesson)}</div>
+      ${a.scale ? `<div class="scale">📏 ${esc(a.scale.text)}</div>` : ''}
       ${nowTxt ? `<div class="now">${nowTxt}${a.address ? ` · <a href="https://www.geckoterminal.com/solana/tokens/${a.address}" target="_blank">${T('chart')}</a>` : ''}</div>` : ''}
     </div>`;
   }).join('');
