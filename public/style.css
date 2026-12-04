@@ -136,3 +136,7 @@ footer{display:flex;gap:10px;justify-content:center;padding:24px;color:var(--mut
 .exit-warn{background:#1f1a0d;border-color:#5b4a1f}.exit-warn .exit-num span{color:#ffd166}
 .exit-bad{background:#1d0f16;border-color:#5b1f2a}.exit-bad .exit-num span{color:#ff8a9b}
 p.exit-bad{padding:12px 14px;border-radius:12px;border:1px solid #5b1f2a;color:#ffb4c0;margin:0}
+
+.blink-check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #5b4a1f;background:#1f1a0d;border-radius:10px;font-size:13px;color:#f3e6c9;cursor:pointer}
+.blink-check input{margin-top:2px;accent-color:#f97316}
+select.blink-input{font-family:inherit}

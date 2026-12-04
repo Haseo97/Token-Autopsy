@@ -50,6 +50,7 @@ Most pre-swap checkers stop at a list of red flags (“mint authority: off”, �
 - **GT Score** with breakdown (pool, transaction, creation, info, holders) and honeypot flag.
 - **On-chain mint checks:** mint/freeze authority and Token-2022 traps (permanent delegate, transfer hook, transfer fee, default-frozen accounts).
 - **Solana Action / Blink**, with a built-in Blink viewer at `/blink`.
+- **Swap via Jupiter inside the Blink**, shown right after the autopsy report. There are no fees, HIGH/CRITICAL risk requires a risk confirmation, and the button is hidden for honeypots or tokens Jupiter can't sell.
 - **On-chain attestation:** record an autopsy with the Memo program, signed by your wallet, and see your past records.
 - **Wallet connect** via Wallet Standard (Phantom, Solflare, Backpack, …) with mobile deep links.
 - **Two languages:** English (default) and Indonesian.
@@ -103,7 +104,7 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 | 24h volume < $1k | +6 |
 | Recent sell pressure: sell/buy ratio ≥ 3× in the last 1h / ≥ 1.5× in 1h / ≥ 2× in 6h / ≥ 1.5× in 6h (highest applies, +2 if both windows are elevated, max +12) | +10 / +5 / +6 / +3 |
 | Developer wallet sold in the analyzed trades | +10 |
-| Exit check: Jupiter finds a buy route but no sell route | +35 |
+| Exit check: Jupiter finds a buy route but no sell route | +35 (+20 while still on the pump.fun bonding curve, where it may only be sellable on pump.fun itself) |
 | Exit check: round-trip loss ≥ 50% / ≥ 20% / ≥ 8% / ≥ 3% | +25 / +15 / +7 / +2 |
 | Exit check: not tradable on Jupiter (no buy route) | +5 |
 | Exit check: round-trip loss < 3% | −2 |
@@ -228,13 +229,29 @@ The transaction is built without `@solana/web3.js` (see `lib/b58.js` and `lib/so
 - **POST** `/api/actions/autopsy?address=<mint>` with body `{ "account": "<wallet>" }` returns `{ type: "transaction", transaction, message, memo }`.
 - Responses include the required CORS headers plus `X-Action-Version: 2.4` and `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`.
 
+**Swap via Jupiter (after the report).** The autopsy Blink appends swap actions after *Record autopsy on-chain* and *Full report*: **Swap 0.05 / 0.1 / 0.5 SOL** plus a custom SOL amount. They POST to `/api/actions/swap`:
+
+| Token state | Swap in the Blink |
+|---|---|
+| GT honeypot flag = yes, **or** the exit check finds no sell route | Hidden, with a short explanation in the Blink description |
+| No Jupiter route at all | Hidden (“swap unavailable”) |
+| Risk **HIGH** or **CRITICAL** | Shown with a warning; every swap action carries a required `checkbox` parameter (“I understand this token is HIGH risk …”). The endpoint returns 400 until it's ticked. |
+| Otherwise | Shown |
+
+The policy (`lib/swappolicy.js`) is enforced **server-side** on every POST, so a client can't skip the confirmation or swap a hidden token. The swap itself:
+
+1. `GET https://api.jup.ag/swap/v2/build?inputMint=SOL&outputMint=<token>&amount=<lamports>&taker=<wallet>&slippageBps=200&maxBytes=…`. This uses Metis routing, with no `platformFeeBps` or `feeAccount`, so **no fees are added**.
+2. The returned instructions and address lookup tables are compiled into an unsigned **v0 transaction** by `lib/txv0.js`, without web3.js. `maxBytes` keeps the route within the 1232-byte limit; if it still overflows, the budget is lowered and the call retried, as the Jupiter docs recommend.
+3. The transaction is simulated with a 1.4M compute-unit limit, then rebuilt with `unitsConsumed × 1.2`. A failing simulation (for example not enough SOL) returns a clear error instead of a doomed transaction.
+4. The response is a standard Action `{ type: "transaction", transaction, message }`. The user's wallet signs and sends it.
+
 **Built-in Blink viewer (`/blink`).** The app hosts its own Blink renderer, so “Open as Blink” works without third-party viewers:
 
 ```
 https://token-autopsy-beta.vercel.app/blink?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
 ```
 
-It follows the Solana Actions spec. It GETs the Action and renders the icon, title, description, buttons and parameter inputs, then runs the POST → wallet sign → send flow. For safety it only renders actions served by this origin (`/api/actions/*`). The page also shows a share link, the raw `solana-action:` URL for Blink-enabled wallets, and a “Share on X” button.
+It follows the Solana Actions spec. It GETs the Action and renders the icon, title, description, buttons and parameter inputs (text, number, select, checkbox and radio; a parameter shared by several actions, like the risk confirmation, is rendered once), then runs the POST → wallet sign → send flow. For safety it only renders actions served by this origin (`/api/actions/*`). The page also shows a share link, the raw `solana-action:` URL for Blink-enabled wallets, and a “Share on X” button.
 
 ### Wallet support
 
@@ -251,6 +268,7 @@ It follows the Solana Actions spec. It GETs the Action and renders the icon, tit
 |---|---|---|
 | GET | `/api/autopsy?address=<mint>&lang=en\|id` | Full autopsy JSON (risk, summary, analogs, metrics, holders, GT Score, on-chain mint data) |
 | GET / POST / OPTIONS | `/api/actions/autopsy` | Solana Action (see above) |
+| POST / OPTIONS | `/api/actions/swap?address=<mint>&amount=<SOL>[&confirm=yes]&lang=en\|id` | Swap action: returns an unsigned, fee-free Jupiter swap transaction (v0). GET redirects to the autopsy Action. |
 | GET | `/blink?address=<mint>&lang=en\|id` | Built-in Blink viewer for the Action |
 | GET | `/api/card?s=<score>&k=<LOW\|MEDIUM\|HIGH\|CRITICAL>&sym=<symbol>&a=<analog>&o=<outcome>&lang=en\|id` | SVG share card |
 | GET | `/api/history?wallet=<pubkey>` | Autopsy memos previously recorded by a wallet |
@@ -290,13 +308,16 @@ English is the default. Users switch with the **EN | ID** toggle in the header, 
 api/
   autopsy.js            GET  /api/autopsy
   actions/autopsy.js    GET/POST/OPTIONS Solana Action (Blink)
+  actions/swap.js       POST Solana Action: Jupiter swap (fee-free, risk-gated)
   card.js               SVG share / Blink icon
   history.js            GET  /api/history
   send.js               POST /api/send (signed-tx relay)
 lib/
   coingecko.js          CoinGecko API client (Pro/Demo)
   sellpressure.js       1h/6h sell pressure + top holders / developer selling
-  jupiter.js            Jupiter Swap API v2 /build client, $100 round-trip exit check
+  jupiter.js            Jupiter Swap API v2 /build client, $100 round-trip exit check, swap tx builder
+  swappolicy.js         who sees the swap button / needs a risk confirmation
+  txv0.js               v0 transaction compiler with address lookup tables (no deps)
   solana.js             RPC reads, holder classification, Memo tx builder
   b58.js                base58 + ed25519 on-curve check (no deps)
   autopsy.js            feature extraction, risk score, analog matching, narrative (EN/ID)
@@ -364,6 +385,7 @@ No build step is needed. Vercel serves `public/` as static files and every file 
 - **CoinGecko plan.** `top_holders` may be unavailable on a Demo key. The app then skips the top-holder list and the wallet/program classification, and keeps working with the holder distribution from `info`.
 - **Concentration.** Only holders that CoinGecko labels as LP are excluded from concentration. Other program accounts (lockers, vesting, unlabelled pools) still count but are flagged separately.
 - **Launch venue detection** relies on the mint suffix and the pools CoinGecko currently lists. A token that launched on a launchpad without a vanity suffix and later migrated away (for example from Meteora DBC) may show up as a direct DEX pool.
+- **Jupiter limits.** Keyless Jupiter calls are limited to 0.5 req/s. Under load, the exit check may show “unavailable”; set `JUPITER_API_KEY` to avoid this. Tokens still on the pump.fun bonding curve sometimes have no Jupiter sell route even when pump.fun itself can sell them. The report flags this separately and hides the swap.
 - **Brand-new tokens** (minutes old) may have incomplete holder or GT data on CoinGecko. Missing values fall back to neutral defaults.
 - **Caching** is per serverless instance and in-memory only. Add Redis/KV if you need shared caching.
 

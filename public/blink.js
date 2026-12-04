@@ -121,12 +121,27 @@ function render() {
   const list = action.links?.actions?.length
     ? action.links.actions
     : [{ type: 'transaction', label: action.label, href: actionUrl.href }];
+  // A parameter shared by several actions (e.g. the risk confirmation on every swap button) is rendered once.
+  const seen = new Set();
+  const paramHtml = (p) => {
+    if (seen.has(p.name)) return '';
+    seen.add(p.name);
+    const name = esc(p.name);
+    if (p.type === 'checkbox' || p.type === 'radio') {
+      return (p.options || []).map((o) => `<label class="blink-check"><input type="${p.type}" class="blink-input" data-name="${name}" name="${name}" value="${esc(o.value)}" /> <span>${esc(o.label)}</span></label>`).join('');
+    }
+    if (p.type === 'select') {
+      return `<select class="blink-input" data-name="${name}"><option value="">${esc(p.label || p.name)}</option>${(p.options || []).map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select>`;
+    }
+    const type = ['number', 'email', 'url', 'date', 'datetime-local'].includes(p.type) ? p.type : 'text';
+    const extra = type === 'number' ? ` step="any"${p.min !== undefined ? ` min="${esc(p.min)}"` : ''}${p.max !== undefined ? ` max="${esc(p.max)}"` : ''}` : '';
+    return `<input type="${type}" class="blink-input" data-name="${name}" placeholder="${esc(p.label || p.name)}${p.required ? ' *' : ''}" autocomplete="off" spellcheck="false"${extra} />`;
+  };
   $('blinkActions').innerHTML = list.map((a, i) => {
     if (a.type === 'external-link') {
       return `<a class="btn ghost blink-btn" href="${esc(new URL(a.href, actionUrl).href)}" target="_blank" rel="noopener">${esc(a.label)} ↗</a>`;
     }
-    const inputs = (a.parameters || []).map((p) =>
-      `<input class="blink-input" data-act="${i}" data-name="${esc(p.name)}" placeholder="${esc(p.label || p.name)}${p.required ? ' *' : ''}" autocomplete="off" spellcheck="false" />`).join('');
+    const inputs = (a.parameters || []).map(paramHtml).join('');
     return `<div class="blink-act">${inputs}<button class="btn primary blink-btn" data-act="${i}" ${action.disabled ? 'disabled' : ''}>${esc(a.label)}</button></div>`;
   }).join('');
   $('blinkActions').onclick = (e) => {
@@ -167,8 +182,11 @@ function copy(text, btn) {
 async function execute(a, btn) {
   let href = a.href;
   for (const p of a.parameters || []) {
-    const el = document.querySelector(`.blink-input[data-name="${CSS.escape(p.name)}"]`);
-    const v = el?.value.trim() || '';
+    const els = [...document.querySelectorAll(`.blink-input[data-name="${CSS.escape(p.name)}"]`)];
+    const el = els[0];
+    const v = (p.type === 'checkbox' || p.type === 'radio')
+      ? els.filter((e) => e.checked).map((e) => e.value).join(',')
+      : (el?.value.trim() || '');
     if (p.required && !v) { $('blinkMsg').textContent = `❌ ${T('required')}: ${p.label || p.name}`; el?.focus(); return; }
     href = href.split(`{${p.name}}`).join(encodeURIComponent(v));
   }

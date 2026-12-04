@@ -4,6 +4,7 @@
 import { autopsy, memoFor } from '../../lib/autopsy.js';
 import { buildMemoTx, isValidAddress } from '../../lib/solana.js';
 import { ACTION_HEADERS, send, baseUrl, readBody, query } from '../../lib/http.js';
+import { swapPolicy, swapPolicyText, SWAP_AMOUNTS_SOL, SWAP_MIN_SOL, SWAP_MAX_SOL } from '../../lib/swappolicy.js';
 
 const EMOJI = { LOW: '🟢', MEDIUM: '🟡', HIGH: '🟠', CRITICAL: '🔴' };
 
@@ -42,16 +43,38 @@ export default async function handler(req, res) {
       const top = r.risk.factors.filter((f) => f.points > 0).slice(0, 3).map((f) => `• ${f.title}`).join('\n');
       const aLabel = a ? `${a.archetype ? t('pola scam', 'scam pattern') : a.symbol} ${a.similarity}%` : '';
       const icon = `${base}/api/card?s=${r.risk.value}&k=${r.risk.levelKey}&l=${encodeURIComponent(r.risk.level)}&sym=${encodeURIComponent(r.token.symbol || '')}&a=${encodeURIComponent(aLabel)}&o=${a?.outcome || ''}&lang=${lang}`;
+      // Swap via Jupiter, offered after the report. Hidden for honeypots / unsellable tokens;
+      // HIGH/CRITICAL risk requires ticking a risk confirmation (re-checked server-side in /api/actions/swap).
+      const policy = swapPolicy(r);
+      const policyNote = swapPolicyText(policy, r, lang);
+      const swapActions = [];
+      if (policy.allowed) {
+        const confirmParam = policy.needsConfirm ? [{
+          type: 'checkbox', name: 'confirm', required: true,
+          label: t('Konfirmasi risiko', 'Risk confirmation'),
+          options: [{ label: t(`Saya paham token ini berisiko ${r.risk.level} (${r.risk.value}/100)`, `I understand this token is ${r.risk.level} risk (${r.risk.value}/100)`), value: 'yes' }],
+        }] : [];
+        const swapBase = `${base}/api/actions/swap?address=${address}&lang=${lang}`;
+        const cq = policy.needsConfirm ? '&confirm={confirm}' : '';
+        for (const a of SWAP_AMOUNTS_SOL) {
+          swapActions.push({ type: 'transaction', label: t(`Swap ${a} SOL (Jupiter)`, `Swap ${a} SOL (Jupiter)`), href: `${swapBase}&amount=${a}${cq}`, ...(confirmParam.length ? { parameters: confirmParam } : {}) });
+        }
+        swapActions.push({
+          type: 'transaction', label: t('Swap via Jupiter', 'Swap via Jupiter'), href: `${swapBase}&amount={amount}${cq}`,
+          parameters: [{ type: 'number', name: 'amount', label: t('Jumlah SOL', 'SOL amount'), required: true, min: SWAP_MIN_SOL, max: SWAP_MAX_SOL }, ...confirmParam],
+        });
+      }
       return send(res, 200, {
         type: 'action',
         icon,
         title: `${EMOJI[r.risk.levelKey]} ${r.token.symbol}: ${t('risiko', 'risk')} ${r.risk.value}/100 (${r.risk.level})`,
-        description: `${r.summary}\n\n${top}\n\nGT Score: ${r.gt.score?.toFixed?.(0) ?? 'n/a'} · Holders: ${r.holders.count?.toLocaleString('en-US') ?? 'n/a'} · ${t('Likuiditas', 'Liquidity')}: $${Math.round(r.metrics.liquidityUsd || 0).toLocaleString('en-US')}\nData by CoinGecko API`,
+        description: `${r.summary}\n\n${top}\n\nGT Score: ${r.gt.score?.toFixed?.(0) ?? 'n/a'} · Holders: ${r.holders.count?.toLocaleString('en-US') ?? 'n/a'} · ${t('Likuiditas', 'Liquidity')}: $${Math.round(r.metrics.liquidityUsd || 0).toLocaleString('en-US')}${r.exit?.status === 'ok' ? `\n${t(`Cek keluar: beli $100 → jual lagi dapat $${r.exit.backUsd.toFixed(2)}`, `Exit check: buy $100 → sell back for $${r.exit.backUsd.toFixed(2)}`)}` : ''}${policyNote ? `\n\n${policyNote}` : ''}\nData by CoinGecko API · Swap by Jupiter (no fees)`,
         label: t('Simpan autopsi on-chain', 'Record autopsy on-chain'),
         links: {
           actions: [
             { type: 'transaction', label: t('Simpan autopsi on-chain (Memo)', 'Record autopsy on-chain (Memo)'), href: `${base}/api/actions/autopsy?address=${address}&lang=${lang}` },
             { type: 'external-link', label: t('Laporan lengkap', 'Full report'), href: `${base}/?address=${address}&lang=${lang}` },
+            ...swapActions,
           ],
         },
       }, ACTION_HEADERS);
