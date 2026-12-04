@@ -155,9 +155,12 @@ The scanned token and every case are turned into a normalised vector with these 
 | Holder count (log) | 1.5 |
 | Developer holding | 1.5 |
 | GT Score | 1 |
+| Launch venue: bonding-curve launchpad vs direct DEX pool | 1.5 |
 | 24h momentum (log) | 0.7 |
 
 Similarity is `1 − 1.5 × weighted Euclidean distance`, shown as a percentage. The top 3 matches are returned. Each match lists **shared traits** and **key differences** (for example “far less liquidity: $650 vs ~$10M”), so users can see why it matched. If the scanned token is itself in the library, the report says so and excludes it from its own matches.
+
+**Launch venue is detected, not assumed.** Not every token launches on pump.fun. The scanned token's launch venue is detected from its mint suffix (`…pump`, `…bonk`) and the DEX ids of its pools on CoinGecko (`pump-fun`/`pumpswap`, `raydium-launchlab`, `meteora-dbc`/`bags-fm`, otherwise a direct DEX pool). Every case in the library is tagged with its own venue. Fartcoin and GOAT are tagged pump.fun; the others are direct DEX pools; scam archetypes are tagged *any venue*. The venue is part of the match and is shown on each analog card (*“Launch: Fartcoin — pump.fun bonding curve · this token — direct DEX pool”*). A different venue is listed under the key differences, and case headlines no longer mention a venue.
 
 **Scale is computed, not hard-coded.** Case descriptions never claim a fixed size (such as “grew into the billions”). Each analog card shows a live **scale note** instead. It compares the analog's estimated peak market cap (CoinGecko ATH × circulating supply) with the scanned token's estimated peak, or its current market cap when no ATH is available. For example: *“Fartcoin peaked at a ~$2.48B market cap; this token's peak was ~$451K — about 5,499× smaller. The pattern matches; the size doesn't.”* When the gap is 10× or more, it is also listed under the key differences.
 
@@ -311,6 +314,7 @@ No build step is needed. Vercel serves `public/` as static files and every file 
 - **Analog profiles are approximations.** They reflect early-stage conditions reported publicly, not exact on-chain snapshots. They describe a pattern, not a prediction.
 - **CoinGecko plan.** `top_holders` may be unavailable on a Demo key. The app then skips the top-holder list and the wallet/program classification, and keeps working with the holder distribution from `info`.
 - **Concentration.** Only holders that CoinGecko labels as LP are excluded from concentration. Other program accounts (lockers, vesting, unlabelled pools) still count but are flagged separately.
+- **Launch venue detection** relies on the mint suffix and the pools CoinGecko currently lists. A token that launched on a launchpad without a vanity suffix and later migrated away (for example from Meteora DBC) may show up as a direct DEX pool.
 - **Brand-new tokens** (minutes old) may have incomplete holder or GT data on CoinGecko. Missing values fall back to neutral defaults.
 - **Caching** is per serverless instance and in-memory only. Add Redis/KV if you need shared caching.
 

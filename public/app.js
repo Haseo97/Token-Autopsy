@@ -21,6 +21,7 @@ const I18N = {
     connected: 'Wallet connected', rejected: 'Request was rejected in the wallet.', serverErr: 'Server error. Please try again in a moment.', invalid: 'Invalid Solana mint address.', notFound: 'Token not found on CoinGecko (GeckoTerminal) for Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
+    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue',
   },
   id: {
     connect: 'Connect Wallet', disconnect: 'Putuskan', heroTitle: 'Bedah token Solana dalam 3 detik.',
@@ -43,6 +44,7 @@ const I18N = {
     connected: 'Wallet terhubung', rejected: 'Permintaan ditolak di wallet.', serverErr: 'Server error. Coba lagi sebentar.', invalid: 'Alamat mint Solana tidak valid.', notFound: 'Token tidak ditemukan di CoinGecko (GeckoTerminal) untuk Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
+    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch',
   },
 };
 const params = new URLSearchParams(location.search);
@@ -175,6 +177,7 @@ function render(r) {
       ${a.traits.same.length ? `<div class="small muted">${T('same')}</div><ul>${a.traits.same.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${a.traits.diff.length ? `<div class="small muted">${T('diff')}</div><ul>${a.traits.diff.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <div class="lesson">💡 ${esc(a.lesson)}</div>
+      ${a.launchLabel && a.launch !== 'any' ? `<div class="scale">🚀 ${T('launchLine')}: ${esc(a.symbol)} — ${esc(a.launchLabel)} · ${T('thisToken')} — ${esc(r.launch?.label || '?')}</div>` : ''}
       ${a.scale ? `<div class="scale">📏 ${esc(a.scale.text)}</div>` : ''}
       ${nowTxt ? `<div class="now">${nowTxt}${a.address ? ` · <a href="https://www.geckoterminal.com/solana/tokens/${a.address}" target="_blank">${T('chart')}</a>` : ''}</div>` : ''}
     </div>`;
@@ -220,6 +223,7 @@ function render(r) {
 
   const o = r.onchain || {};
   $('onchainBox').innerHTML = o.isMint ? `
+    <div>${T('launchVenue')}<b>${esc(r.launch?.label || '—')}</b></div>
     <div>${T('program')}<b>${o.program}</b></div>
     <div>${T('slot')}<b>${o.slot?.toLocaleString('en-US') ?? '-'}</b></div>
     <div>${T('mintAuth')}<b style="color:${o.mintAuthority ? '#ff8a9b' : '#6ee7a0'}">${o.mintAuthority ? short(o.mintAuthority) : 'none ✓'}</b></div>
