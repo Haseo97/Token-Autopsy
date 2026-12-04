@@ -144,6 +144,12 @@ function render() {
     const inputs = (a.parameters || []).map(paramHtml).join('');
     return `<div class="blink-act">${inputs}<button class="btn primary blink-btn" data-act="${i}" ${action.disabled ? 'disabled' : ''}>${esc(a.label)}</button></div>`;
   }).join('');
+  // Historical analog: shown BELOW the action buttons, in neutral wording, so it isn't read as a buy signal.
+  const an = action.analogNote;
+  $('blinkAnalog').classList.toggle('hidden', !an);
+  $('blinkAnalog').innerHTML = an
+    ? `<div><span class="muted">${esc(an.label)}:</span> ${esc(an.text)}</div>${an.detail ? `<div class="muted small">${esc(an.detail)}</div>` : ''}<div class="muted small">${esc(an.disclaimer)}</div>`
+    : '';
   $('blinkActions').onclick = (e) => {
     const b = e.target.closest('button[data-act]');
     if (b) execute(list[Number(b.dataset.act)], b);

@@ -140,3 +140,5 @@ p.exit-bad{padding:12px 14px;border-radius:12px;border:1px solid #5b1f2a;color:#
 .blink-check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid #5b4a1f;background:#1f1a0d;border-radius:10px;font-size:13px;color:#f3e6c9;cursor:pointer}
 .blink-check input{margin-top:2px;accent-color:#f97316}
 select.blink-input{font-family:inherit}
+
+.blink-analog{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:4px}

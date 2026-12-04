@@ -141,7 +141,9 @@ The scanned token and every case are turned into a normalised vector with these 
 | GT Score | 1 |
 | 24h momentum (log) | 0.7 |
 
-Similarity is `1 − 1.5 × weighted Euclidean distance`, shown as a percentage. The top 3 matches are returned. Each match lists **shared traits** and **key differences** (for example “far less liquidity: $650 vs ~$10M” or a different launch venue), so users can see why it matched. If the scanned token is itself in the library, the report says so and excludes it from its own matches. The live data behind each card (launch venue, size comparison, “where are they now”) comes from CoinGecko and is described in the next section.
+Similarity is `1 − 1.5 × weighted Euclidean distance`, then multiplied by a **concentration penalty**. Holder concentration is the most decisive trait, so when the scanned token's top 10 (excl. LP) is much *higher* than the case's, the similarity drops sharply. A gap under 15 points has no effect; 20 points gives ×0.83, 30 gives ×0.67, 40 gives ×0.5, and ≥ 49 points gives ×0.35. A token that is *less* concentrated than the case is not penalised. The result is shown as a percentage. The top 3 matches are returned. Each match lists **shared traits** and **key differences** (for example “far less liquidity: $650 vs ~$10M” or a different launch venue), so users can see why it matched. If the scanned token is itself in the library, the report says so and excludes it from its own matches.
+
+**Neutral wording.** Analogs are described as patterns, not signals. Outcomes use plain words (*survived*, *collapsed*, *faded after its peak*, *volatile* / *bertahan*, *runtuh*, *memudar setelah puncak*, *bergejolak*), never PUMPED / RUGGED. The summary sentence reads *“Closest historical pattern: TRUMP (2025-01, faded after its peak) — 59% similar. In common: …”*. When the top match differs by 20+ points of concentration, the summary states that difference instead of the case's reasons, which would contradict the token. Below 40% it says there is no close pattern. In the Blink, the analog is left out of the icon and description and shown **below the swap buttons** with the note *“Historical pattern, not a buy or sell signal.”* The live data behind each card (launch venue, size comparison, “where are they now”) comes from CoinGecko and is described in the next section.
 
 ---
 
@@ -214,7 +216,7 @@ These reads feed the risk score directly. An active mint authority, freeze autho
 `POST /api/actions/autopsy` builds an unsigned **legacy transaction** with a single Memo instruction, signed by the user's wallet as fee payer. Example memo:
 
 ```
-TokenAutopsy v1 | LIBRA Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU | risk 55/100 HIGH | analog POPCAT:67% | data: CoinGecko API | 2026-12-04T12:27Z
+TokenAutopsy v1 | LIBRA Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU | risk 55/100 HIGH | analog TRUMP:56% | data: CoinGecko API | 2026-12-04T12:27Z
 ```
 
 It costs only the network fee (~0.000005 SOL), with no token approvals or transfers. `/api/history` reads these memos back for the connected wallet.
@@ -270,7 +272,7 @@ It follows the Solana Actions spec. It GETs the Action and renders the icon, tit
 | GET / POST / OPTIONS | `/api/actions/autopsy` | Solana Action (see above) |
 | POST / OPTIONS | `/api/actions/swap?address=<mint>&amount=<SOL>[&confirm=yes]&lang=en\|id` | Swap action: returns an unsigned, fee-free Jupiter swap transaction (v0). GET redirects to the autopsy Action. |
 | GET | `/blink?address=<mint>&lang=en\|id` | Built-in Blink viewer for the Action |
-| GET | `/api/card?s=<score>&k=<LOW\|MEDIUM\|HIGH\|CRITICAL>&sym=<symbol>&a=<analog>&o=<outcome>&lang=en\|id` | SVG share card |
+| GET | `/api/card?s=<score>&k=<LOW\|MEDIUM\|HIGH\|CRITICAL>&sym=<symbol>[&a=<analog>&o=<outcome>]&lang=en\|id` | SVG share card. The Blink icon shows only the risk score; the optional analog line uses neutral words. |
 | GET | `/api/history?wallet=<pubkey>` | Autopsy memos previously recorded by a wallet |
 | POST | `/api/send` | Relays a wallet-signed transaction (`{ "transaction": "<base64>" }`) for wallets without `signAndSendTransaction` |
 
@@ -285,9 +287,10 @@ Shortened `/api/autopsy` response for LIBRA (values from a live call; market val
     "value": 55, "levelKey": "HIGH", "level": "HIGH",
     "factors": [{ "points": 18, "severity": "high", "title": "Top 10 holders (excl. LP) own 78.3%", "human": "Very concentrated ownership — big dump risk.", "source": "coingecko+solana" }]
   },
-  "summary": "📁 This token is in our case library: LIBRA (2025-02) — … Given its current state, its profile most resembles POPCAT (2023-12) — 67% similar — …",
+  "summary": "📁 This token is in our case library: LIBRA (2025-02) — … Given its current state, the closest historical pattern is TRUMP (2025-01, faded after its peak) — 56% similar. …",
+  "analogSummary": "Given its current state, the closest historical pattern is TRUMP …",
   "knownCase": { "symbol": "LIBRA", "outcome": "rug", "reason": "…" },
-  "analogs": [{ "symbol": "POPCAT", "similarity": 67, "outcome": "pump", "headline": "…", "traits": { "same": ["…"], "diff": ["…"] }, "now": { "priceUsd": 0.0282, "fromAth": -98.6 } }],
+  "analogs": [{ "symbol": "TRUMP", "similarity": 56, "baseSimilarity": 56, "concentrationGap": null, "outcome": "bleed", "outcomeWord": "faded after its peak", "headline": "…", "traits": { "same": ["…"], "diff": ["…"] }, "now": { "priceUsd": 0.0282, "fromAth": -98.6 } }],
   "sellPressure": { "pool": { "name": "LIBRA / SOL" }, "tradesAnalyzed": 30, "coverageHours": 24, "h1": { "ratio": 0.5, "ratioBy": "count", "sells": 4, "buys": 8 }, "h6": { "…": "…" }, "topHolderSellers": [], "developerSold": null },
   "exit": { "status": "ok", "amountUsd": 100, "backUsd": 98.08, "lossPct": 1.92, "buyRoute": ["…"], "sellRoute": ["…"] },
   "metrics": { "priceUsd": 0.00142, "marketCapUsd": 427015, "liquidityUsd": 393874, "liqToMcap": 0.92, "volume24hUsd": 69.5, "ageText": "22 months" },

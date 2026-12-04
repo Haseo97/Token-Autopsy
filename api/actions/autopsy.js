@@ -41,8 +41,15 @@ export default async function handler(req, res) {
       const r = await autopsy(address, lang);
       const a = r.analogs[0];
       const top = r.risk.factors.filter((f) => f.points > 0).slice(0, 3).map((f) => `• ${f.title}`).join('\n');
-      const aLabel = a ? `${a.archetype ? t('pola scam', 'scam pattern') : a.symbol} ${a.similarity}%` : '';
-      const icon = `${base}/api/card?s=${r.risk.value}&k=${r.risk.levelKey}&l=${encodeURIComponent(r.risk.level)}&sym=${encodeURIComponent(r.token.symbol || '')}&a=${encodeURIComponent(aLabel)}&o=${a?.outcome || ''}&lang=${lang}`;
+      // The icon shows only the risk score: the historical analog is NOT shown above the buttons,
+      // so it can't be read as a buy signal. It goes in `analogNote`, rendered below the swap buttons.
+      const icon = `${base}/api/card?s=${r.risk.value}&k=${r.risk.levelKey}&l=${encodeURIComponent(r.risk.level)}&sym=${encodeURIComponent(r.token.symbol || '')}&lang=${lang}`;
+      const analogNote = a ? {
+        label: t('Pola mirip', 'Similar pattern'),
+        text: `${a.archetype ? a.name : a.symbol} (${a.outcomeWord}) · ${a.similarity}%`,
+        detail: r.analogSummary,
+        disclaimer: t('Pola historis, bukan sinyal beli atau jual.', 'Historical pattern, not a buy or sell signal.'),
+      } : null;
       // Swap via Jupiter, offered after the report. Hidden for honeypots / unsellable tokens;
       // HIGH/CRITICAL risk requires ticking a risk confirmation (re-checked server-side in /api/actions/swap).
       const policy = swapPolicy(r);
@@ -68,8 +75,10 @@ export default async function handler(req, res) {
         type: 'action',
         icon,
         title: `${EMOJI[r.risk.levelKey]} ${r.token.symbol}: ${t('risiko', 'risk')} ${r.risk.value}/100 (${r.risk.level})`,
-        description: `${r.summary}\n\n${top}\n\nGT Score: ${r.gt.score?.toFixed?.(0) ?? 'n/a'} · Holders: ${r.holders.count?.toLocaleString('en-US') ?? 'n/a'} · ${t('Likuiditas', 'Liquidity')}: $${Math.round(r.metrics.liquidityUsd || 0).toLocaleString('en-US')}${r.exit?.status === 'ok' ? `\n${t(`Cek keluar: beli $100 → jual lagi dapat $${r.exit.backUsd.toFixed(2)}`, `Exit check: buy $100 → sell back for $${r.exit.backUsd.toFixed(2)}`)}` : ''}${policyNote ? `\n\n${policyNote}` : ''}\nData by CoinGecko API · Swap by Jupiter (no fees)`,
+        description: `${r.summaryCore}\n\n${top}\n\nGT Score: ${r.gt.score?.toFixed?.(0) ?? 'n/a'} · Holders: ${r.holders.count?.toLocaleString('en-US') ?? 'n/a'} · ${t('Likuiditas', 'Liquidity')}: $${Math.round(r.metrics.liquidityUsd || 0).toLocaleString('en-US')}${r.exit?.status === 'ok' ? `\n${t(`Cek keluar: beli $100 → jual lagi dapat $${r.exit.backUsd.toFixed(2)}`, `Exit check: buy $100 → sell back for $${r.exit.backUsd.toFixed(2)}`)}` : ''}${policyNote ? `\n\n${policyNote}` : ''}\nData by CoinGecko API · Swap by Jupiter (no fees)`,
         label: t('Simpan autopsi on-chain', 'Record autopsy on-chain'),
+        // Non-standard field (ignored by other Blink clients); /blink renders it under the action buttons.
+        analogNote,
         links: {
           actions: [
             { type: 'transaction', label: t('Simpan autopsi on-chain (Memo)', 'Record autopsy on-chain (Memo)'), href: `${base}/api/actions/autopsy?address=${address}&lang=${lang}` },

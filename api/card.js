@@ -3,9 +3,10 @@ import { send } from '../lib/http.js';
 
 const esc = (s = '') => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c])).slice(0, 40);
 const COLOR = { LOW: '#22c55e', MEDIUM: '#eab308', HIGH: '#f97316', CRITICAL: '#ef4444', RENDAH: '#22c55e', SEDANG: '#eab308', TINGGI: '#f97316', KRITIS: '#ef4444' };
+// Neutral outcome words (no PUMPED / RUGGED hype).
 const OUT = {
-  id: { rug: 'dulu RUG/DUMP', bleed: 'dulu PUMP → BLEED', chaos: 'dulu PUMP KACAU', pump: 'dulu PUMP' },
-  en: { rug: 'it RUGGED', bleed: 'PUMP → BLEED', chaos: 'CHAOTIC PUMP', pump: 'it PUMPED' },
+  id: { rug: 'runtuh', bleed: 'memudar', chaos: 'bergejolak', pump: 'bertahan' },
+  en: { rug: 'collapsed', bleed: 'faded', chaos: 'volatile', pump: 'survived' },
 };
 
 export default function handler(req, res) {
@@ -29,7 +30,7 @@ export default function handler(req, res) {
 ${hasScore ? `<path d="${arc}" fill="none" stroke="${c}" stroke-width="22" stroke-linecap="round"/>` : ''}
 <text x="${cx}" y="${cy + 22}" fill="#fff" font-family="Inter,Segoe UI,Arial" font-size="${hasScore ? 78 : 60}" font-weight="800" text-anchor="middle">${hasScore ? s : '?'}</text>
 <text x="${cx}" y="${cy + 56}" fill="${c}" font-family="Inter,Segoe UI,Arial" font-size="22" font-weight="700" text-anchor="middle">${hasScore ? level : 'paste mint address'}</text>
-${q.a ? `<text x="300" y="460" fill="#c9c3f0" font-family="Inter,Segoe UI,Arial" font-size="22" text-anchor="middle">${id ? 'Mirip' : 'Looks like'}: ${esc(q.a)} — ${esc(OUT[id ? 'id' : 'en'][q.o] || '')}</text>` : ''}
+${q.a ? `<text x="300" y="470" fill="#8c84b8" font-family="Inter,Segoe UI,Arial" font-size="16" text-anchor="middle">${id ? 'Pola mirip' : 'Similar pattern'}: ${esc(String(q.a).replace(/\s*\d+%$/, ''))}${OUT[id ? 'id' : 'en'][q.o] ? ` (${OUT[id ? 'id' : 'en'][q.o]})` : ''}</text>` : ''}
 <text x="300" y="560" fill="#8c84b8" font-family="Inter,Segoe UI,Arial" font-size="16" text-anchor="middle">Data by CoinGecko API · Solana</text>
 </svg>`;
     res.statusCode = 200;
