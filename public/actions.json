@@ -1,6 +1,16 @@
 {
   "rules": [
-    { "pathPattern": "/autopsy", "apiPath": "/api/actions/autopsy" },
-    { "pathPattern": "/api/actions/**", "apiPath": "/api/actions/**" }
+    {
+      "pathPattern": "/blink",
+      "apiPath": "/api/actions/autopsy"
+    },
+    {
+      "pathPattern": "/autopsy",
+      "apiPath": "/api/actions/autopsy"
+    },
+    {
+      "pathPattern": "/api/actions/**",
+      "apiPath": "/api/actions/**"
+    }
   ]
 }

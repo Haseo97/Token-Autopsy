@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Token Autopsy — Blink</title>
+<meta name="description" content="Token Autopsy as a Solana Blink: risk score + historical analog, recordable on-chain. Data by CoinGecko API." />
+<link rel="icon" href="/api/card" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">🔬 <b>Token Autopsy</b><span>Blink</span></a>
+  <div class="top-right">
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="en">EN</button><button data-lang="id">ID</button>
+    </div>
+    <button id="connectBtn" class="btn ghost">Connect Wallet</button>
+  </div>
+</header>
+
+<main class="blink-main">
+  <div id="blinkLoading" class="card center"><div class="spinner"></div></div>
+  <div id="blinkError" class="card err hidden"></div>
+
+  <article id="blink" class="blink hidden">
+    <div class="blink-src"><span id="blinkHost"></span><span id="blinkBadge" class="tag">Solana Action</span></div>
+    <img id="blinkIcon" class="blink-icon" alt="" />
+    <div class="blink-body">
+      <h2 id="blinkTitle"></h2>
+      <p id="blinkDesc" class="blink-desc"></p>
+      <div id="blinkActions" class="blink-actions"></div>
+      <p id="blinkMsg" class="muted small"></p>
+    </div>
+  </article>
+
+  <section id="shareBox" class="card hidden">
+    <h3 id="shareTitle"></h3>
+    <div class="share-row">
+      <input id="shareUrl" readonly />
+      <button id="shareCopy" class="btn ghost"></button>
+    </div>
+    <div class="share-row">
+      <input id="actionUrl" readonly />
+      <button id="actionCopy" class="btn ghost"></button>
+    </div>
+    <div class="actions">
+      <a id="shareX" class="btn primary" target="_blank" rel="noopener"></a>
+      <a id="backBtn" class="btn ghost" href="/"></a>
+    </div>
+    <p id="shareNote" class="muted small"></p>
+  </section>
+</main>
+
+<div id="walletModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head"><b id="pickTitle">Select a wallet</b><button id="modalClose" class="x" aria-label="close">✕</button></div>
+    <div id="walletList" class="wallet-list"></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<footer>
+  <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" class="cg">🦎 Data by CoinGecko API</a>
+  <span>·</span><span>Built on Solana</span>
+</footer>
+
+<script src="/blink.js"></script>
+</body>
+</html>

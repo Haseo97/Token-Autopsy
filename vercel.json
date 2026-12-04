@@ -4,13 +4,25 @@
     {
       "source": "/actions.json",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Allow-Methods", "value": "GET,OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type, Authorization, Content-Encoding, Accept-Encoding" }
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET,OPTIONS"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Content-Type, Authorization, Content-Encoding, Accept-Encoding"
+        }
       ]
     }
   ],
   "functions": {
-    "api/**/*.js": { "maxDuration": 20 }
-  }
+    "api/**/*.js": {
+      "maxDuration": 20
+    }
+  },
+  "cleanUrls": true
 }

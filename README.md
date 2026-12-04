@@ -181,11 +181,15 @@ The transaction is built without `@solana/web3.js` (see `lib/b58.js` and `lib/so
 - **POST** `/api/actions/autopsy?address=<mint>` with body `{ "account": "<wallet>" }` returns `{ type: "transaction", transaction, message, memo }`.
 - Responses include the required CORS headers plus `X-Action-Version: 2.4` and `X-Blockchain-Ids: solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`.
 
-Try it on dial.to:
+### Built-in Blink viewer (`/blink`)
+
+The app hosts its own Blink renderer, so “Open as Blink” works without third-party viewers like dial.to:
 
 ```
-https://dial.to/?action=solana-action:https://token-autopsy-beta.vercel.app/api/actions/autopsy?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
+https://token-autopsy-beta.vercel.app/blink?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
 ```
+
+`/blink` follows the Solana Actions spec. It GETs the Action and renders the icon, title, description, buttons and parameter inputs. It then runs the POST → wallet sign → send flow with any Wallet Standard wallet. For safety it only renders actions served by this origin (`/api/actions/*`). The page also shows a share link, the raw `solana-action:` URL for Blink-enabled wallets, and a “Share on X” button. `actions.json` maps `/blink` to the Action API, so Blink-aware clients can unfurl the page URL as well.
 
 ## HTTP API
 
@@ -193,6 +197,7 @@ https://dial.to/?action=solana-action:https://token-autopsy-beta.vercel.app/api/
 |---|---|---|
 | GET | `/api/autopsy?address=<mint>&lang=en\|id` | Full autopsy JSON (risk, summary, analogs, metrics, holders, GT Score, on-chain mint data) |
 | GET / POST / OPTIONS | `/api/actions/autopsy` | Solana Action (see above) |
+| GET | `/blink?address=<mint>&lang=en\|id` | Built-in Blink viewer for the Action |
 | GET | `/api/card?s=<score>&k=<LOW\|MEDIUM\|HIGH\|CRITICAL>&sym=<symbol>&a=<analog>&o=<outcome>&lang=en\|id` | SVG share card |
 | GET | `/api/history?wallet=<pubkey>` | Autopsy memos previously recorded by a wallet |
 | POST | `/api/send` | Relays a wallet-signed transaction (`{ "transaction": "<base64>" }`) for wallets without `signAndSendTransaction` |
@@ -242,9 +247,10 @@ lib/
   http.js               response helpers, Action CORS headers
 public/
   index.html, app.js, style.css   frontend (i18n, Wallet Standard connect)
+  blink.html, blink.js            built-in Blink viewer (renders + executes the Action)
   actions.json                    Solana Actions rules
 dev-server.mjs          local server that mimics Vercel routing
-vercel.json             headers for actions.json, function limits
+vercel.json             clean URLs, headers for actions.json, function limits
 ```
 
 The backend has **no npm dependencies**. It uses only Node ≥ 18 built-ins (`fetch`, `BigInt`, `Buffer`). The frontend lazy-loads `@solana/web3.js` from a CDN, and only for legacy injected wallets.

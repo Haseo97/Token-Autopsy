@@ -149,8 +149,7 @@ function render(r) {
   $('knownCase').innerHTML = r.knownCase ? `<span class="badge ${r.knownCase.outcomeLabel.tone}">${esc(r.knownCase.outcomeLabel.id)}</span> <b>${T('known')} (${esc(r.knownCase.date)}):</b> ${esc(r.knownCase.reason)}` : '';
   $('knownCase').classList.toggle('hidden', !r.knownCase);
   $('knownCase').dataset.tone = r.knownCase?.outcomeLabel?.tone || '';
-  const blinkUrl = `${location.origin}/api/actions/autopsy?address=${r.address}&lang=${lang}`;
-  $('blinkBtn').href = `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl)}`;
+  $('blinkBtn').href = `/blink?address=${encodeURIComponent(r.address)}&lang=${lang}`;
 
   const c = LEVEL_COLOR[r.risk.levelKey];
   const arc = $('gArc');

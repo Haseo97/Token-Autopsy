@@ -28,6 +28,7 @@ http.createServer(async (req, res) => {
       return await mod.default(req, res);
     }
     let p = path.join(root, 'public', url.pathname === '/' ? 'index.html' : url.pathname);
+    if (!path.extname(p) && fs.existsSync(p + '.html')) p += '.html'; // cleanUrls, like Vercel
     if (!p.startsWith(path.join(root, 'public')) || !fs.existsSync(p)) p = path.join(root, 'public', 'index.html');
     res.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream', ...(url.pathname === '/actions.json' ? { 'Access-Control-Allow-Origin': '*' } : {}) });
     fs.createReadStream(p).pipe(res);

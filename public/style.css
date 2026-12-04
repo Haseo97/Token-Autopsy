@@ -90,3 +90,19 @@ footer{display:flex;gap:10px;justify-content:center;padding:24px;color:var(--mut
 @keyframes s{to{transform:rotate(360deg)}}
 
 .scale{font-size:12px;margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;color:#cfcaf0}
+
+/* Blink page */
+.blink-main{max-width:560px}
+.blink{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin:24px 0 16px}
+.blink-src{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-size:12px;color:var(--mut);border-bottom:1px solid var(--line)}
+.blink-icon{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#0b0b14}
+.blink-body{padding:16px 18px 18px}
+.blink-body h2{margin:0 0 8px;font-size:19px}
+.blink-desc{white-space:pre-line;font-size:14px;color:#cfcaf0;margin:0 0 14px}
+.blink-actions{display:flex;flex-direction:column;gap:10px}
+.blink-act{display:flex;flex-direction:column;gap:8px}
+.blink-btn{justify-content:center;width:100%}
+.blink-input{padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#0f0d18;color:var(--fg);font:13px ui-monospace,Consolas,monospace;outline:none}
+.blink-input:focus{border-color:var(--acc)}
+.share-row{display:flex;gap:8px;margin-bottom:8px}
+.share-row input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0f0d18;color:var(--mut);font:12px ui-monospace,Consolas,monospace}
