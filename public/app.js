@@ -22,6 +22,12 @@ const I18N = {
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
     launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue',
+    spTitle: '📉 Recent sell pressure', spH1: 'Last 1 hour', spH6: 'Last 6 hours', spSold: 'sold', spBought: 'bought', spTx: 'sells / buys',
+    spCoverage: 'Trade data covers the last {h}h', spNoData: 'Not enough recent trading to judge sell pressure.', spHolders: 'Top holders selling',
+    spNoHolderSells: 'No top holder sold in the analyzed trades.', spDev: 'Developer wallet sold', spRatio: 'sell/buy', spSoldTag: 'sold',
+    spSource: 'From the most liquid pool ({pool}), CoinGecko trades + pool transactions.',
+    spCountNote: 'Too many trades to total in USD for this window, so the ratio uses transaction counts from all pools.',
+
   },
   id: {
     connect: 'Connect Wallet', disconnect: 'Putuskan', heroTitle: 'Bedah token Solana dalam 3 detik.',
@@ -45,6 +51,12 @@ const I18N = {
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
     launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch',
+    spTitle: '📉 Tekanan jual terbaru', spH1: '1 jam terakhir', spH6: '6 jam terakhir', spSold: 'dijual', spBought: 'dibeli', spTx: 'jual / beli',
+    spCoverage: 'Data transaksi mencakup {h} jam terakhir', spNoData: 'Belum cukup transaksi untuk menilai tekanan jual.', spHolders: 'Top holder yang menjual',
+    spNoHolderSells: 'Tidak ada top holder yang menjual di transaksi yang dianalisis.', spDev: 'Wallet developer menjual', spRatio: 'jual/beli', spSoldTag: 'menjual',
+    spSource: 'Dari pool paling likuid ({pool}), data trades + transaksi pool CoinGecko.',
+    spCountNote: 'Transaksi terlalu banyak untuk dijumlah dalam USD di rentang ini, jadi rasionya memakai jumlah transaksi dari semua pool.',
+
   },
 };
 I18N.en.faq = [["What is Token Autopsy?", "A free tool that explains a Solana token in plain language. Paste a mint address to get a 0–100 risk score with the reasons behind it, holder concentration, liquidity, GT Score, on-chain mint checks and the historical cases this token most resembles."], ["How is the risk score calculated?", "Each finding adds or removes points, starting from a baseline of 10. Examples: active mint or freeze authority, top 10 holders owning most of the supply, thin liquidity, a very new pool, a big drop from ATH or a low GT Score. 0–24 is LOW, 25–49 MEDIUM, 50–74 HIGH and 75–100 CRITICAL. Every factor is listed under Findings with its points."], ["What is a historical analog?", "The token's profile (concentration, liquidity, authorities, age, holders, dev share, GT Score, launch venue, momentum) is compared with real Solana cases such as LIBRA, HAWK, MELANIA, TRUMP, BONK, WIF and POPCAT. You see the three closest cases, what happened to them, what they share with this token, how they differ (including size and launch venue) and where they trade today."], ["Does a high similarity mean the token will rug or pump?", "No. Similarity describes a pattern, not a prediction. It shows which past situation looks most like this one so you can judge the risk yourself."], ["Where does the data come from?", "Market, holder, pool, GT Score and ATH data come from the <b>CoinGecko API</b> (GeckoTerminal on-chain endpoints). Mint and freeze authority, Token-2022 extensions and holder account types are read directly from <b>Solana mainnet</b>."], ["Do I need to connect a wallet?", "No. Scanning a token never needs a wallet. Connecting is only needed to record a result on-chain."], ["What does “Record autopsy on-chain” do?", "Your wallet signs one Solana Memo transaction that stores a short summary (token, risk score, top analog, time). It costs only the network fee (~0.000005 SOL). There are no token approvals and no transfers."], ["What is a Blink?", "A Solana Action rendered as a shareable card with buttons. “Open as Blink” opens this token's autopsy as a Blink you can share. Wallets and apps that support Blinks can show it inline."], ["Why is some data missing?", "Very new tokens may not have full holder or GT Score data on CoinGecko yet. Missing values are shown as n/a and don't add risk points."], ["Is this financial advice?", "No. Token Autopsy shows risk signals and historical comparisons. It can't guarantee that a token is safe or unsafe. Always do your own research."], ["Is it open source?", "Yes. The code is on <a href=\"https://github.com/Haseo97/Token-Autopsy\" target=\"_blank\" rel=\"noopener\">GitHub</a>."]];
@@ -207,7 +219,7 @@ function render(r) {
     <div>${T('devHold')}<b>${pct(r.holders.devPct)}</b></div>
     <div>${T('lpPool')}<b>${pct(r.holders.lpPct)}</b></div>`;
   $('holdersTbl').innerHTML = r.holders.top.length
-    ? r.holders.top.map((h) => `<tr><td>#${h.rank}</td><td><a href="https://solscan.io/account/${h.address}" target="_blank"><code>${short(h.address)}</code></a> ${h.label ? `<span class="tag">${esc(h.label)}</span>` : ''} ${h.kind === 'program' ? '<span class="tag prog">program</span>' : ''}</td><td>${pct(h.pct, 2)}</td></tr>`).join('')
+    ? r.holders.top.map((h) => `<tr><td>#${h.rank}</td><td><a href="https://solscan.io/account/${h.address}" target="_blank"><code>${short(h.address)}</code></a> ${h.label ? `<span class="tag">${esc(h.label)}</span>` : ''} ${h.kind === 'program' ? '<span class="tag prog">program</span>' : ''} ${(r.sellPressure?.topHolderSellers || []).some((s) => s.address === h.address) ? `<span class="tag sold">${T('spSoldTag')}</span>` : ''}</td><td>${pct(h.pct, 2)}</td></tr>`).join('')
     : `<tr><td class="muted">${T('noHolders')}</td></tr>`;
 
   const m = r.metrics;
@@ -221,6 +233,8 @@ function render(r) {
     <div>${T('age')}<b>${esc(m.ageText)}</b></div>
     <div>${T('bs')}<b>${m.tx24h.buys} / ${m.tx24h.sells}</b></div>
     ${r.ath?.usd ? `<div>${T('ath')}<b>${usd(r.ath.usd)}</b></div><div>${T('fromAthL')}<b style="color:${r.ath.fromAthPct < -50 ? '#ff8a9b' : '#6ee7a0'}">${pct(r.ath.fromAthPct)}</b></div>` : ''}`;
+
+  renderSellPressure(r);
 
   const g = r.gt;
   $('gtBox').innerHTML = `<div class="gtbig">${g.score !== null ? g.score.toFixed(1) : 'n/a'}<span class="muted small"> /100 ${g.verified ? T('verified') : ''}</span></div>
@@ -237,6 +251,33 @@ function render(r) {
     <div>${T('exts')}<b>${o.extensions?.length ? esc(o.extensions.join(', ')) : '—'}</b></div>
     <div>${T('supply')}<b>${(Number(o.supply) / 10 ** o.decimals).toLocaleString('en-US', { maximumFractionDigits: 0 })}</b></div>`
     : `<div class="muted">${T('cantRead')} (${esc(o.error || 'not a mint')}).</div>`;
+}
+
+function renderSellPressure(r) {
+  const sp = r.sellPressure;
+  const box = $('spBox');
+  if (!sp || (!sp.tradesAnalyzed && !(sp.h6.buys + sp.h6.sells))) { box.innerHTML = `<p class="muted">${T('spNoData')}</p>`; return; }
+  const row = (w, label) => {
+    const tot = w.buyUsd + w.sellUsd;
+    const sellPct = w.ratioBy === 'usd' && tot ? (w.sellUsd / tot) * 100 : (w.buys + w.sells ? (w.sells / (w.buys + w.sells)) * 100 : 50);
+    const ratio = w.ratio;
+    const hot = ratio !== null && ratio >= 1.5;
+    return `<div class="sp-row">
+      <div class="sp-head"><b>${label}</b><span class="${hot ? 'bad' : 'muted'}">${ratio !== null ? `${ratio.toFixed(1)}× ${T('spRatio')}` : 'n/a'}</span></div>
+      <div class="sp-bar"><i class="sell" style="width:${sellPct}%"></i><i class="buy" style="width:${100 - sellPct}%"></i></div>
+      <div class="sp-meta">${w.ratioBy === 'usd'
+        ? `<span>🔴 ${usd(w.sellUsd)} ${T('spSold')}</span><span>🟢 ${usd(w.buyUsd)} ${T('spBought')}</span>`
+        : ''}<span>${w.sells.toLocaleString('en-US')} / ${w.buys.toLocaleString('en-US')} ${T('spTx')}</span></div>
+      ${w.ratioBy === 'count' ? `<div class="muted small">${T('spCountNote')}</div>` : ''}
+    </div>`;
+  };
+  const hs = sp.topHolderSellers || [];
+  box.innerHTML = `${row(sp.h1, T('spH1'))}${row(sp.h6, T('spH6'))}
+    <div class="sp-holders"><b>${T('spHolders')}</b>${hs.length
+      ? `<ul>${hs.slice(0, 5).map((h) => `<li><a href="https://solscan.io/account/${h.address}" target="_blank">#${h.rank} <code>${short(h.address)}</code></a> — ${usd(h.soldUsd)} (${h.sells}×)</li>`).join('')}</ul>`
+      : `<p class="muted small">${T('spNoHolderSells')}</p>`}
+      ${sp.developerSold ? `<p class="bad small">⚠️ ${T('spDev')}: ${usd(sp.developerSold.usd)}</p>` : ''}</div>
+    <p class="muted small">${T('spSource').replace('{pool}', esc(sp.pool?.name || '?'))}</p>`;
 }
 
 // ============================================================ wallets (Wallet Standard + legacy injected fallback)

@@ -118,3 +118,13 @@ footer{display:flex;gap:10px;justify-content:center;padding:24px;color:var(--mut
 .faq-item summary::after{content:'+';color:var(--mut);font-weight:700}
 .faq-item[open] summary::after{content:'–'}
 .faq-item p{margin:0 0 12px;color:#cfcaf0;font-size:14px}
+
+/* Sell pressure */
+.sp-row{margin-bottom:12px}
+.sp-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.sp-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:#262238}
+.sp-bar .sell{background:#ef4444}.sp-bar .buy{background:#22c55e}
+.sp-meta{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:5px}
+.sp-holders{font-size:13px;margin-top:6px}.sp-holders ul{margin:6px 0;padding-left:18px}
+.bad{color:#ff8a9b}
+.tag.sold{background:#3b1219;color:#ff8a9b}

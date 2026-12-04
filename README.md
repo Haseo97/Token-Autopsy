@@ -44,6 +44,7 @@ Most pre-swap checkers stop at a list of red flags (“mint authority: off”, �
 - **Risk score 0–100** with plain-language findings, each tagged with its source (CoinGecko or Solana).
 - **Historical analogs:** the 3 closest cases from a library of 11 real tokens + 2 scam archetypes, with shared traits, key differences, launch venue, a size comparison, and where each case trades today.
 - **Holder concentration:** top 10 / 11–20 / 21–40 / rest, top-10 holder list, developer holding, LP share, and wallet vs program accounts.
+- **Recent sell pressure:** sell vs buy ratio for the last 1h and 6h, plus whether top holders or the developer wallet are selling, explained in plain language and counted in the risk score.
 - **Liquidity & market:** liquidity, market cap, liquidity/mcap ratio, 24h volume and price change, pool age, buys/sells, ATH and drawdown.
 - **GT Score** with breakdown (pool, transaction, creation, info, holders) and honeypot flag.
 - **On-chain mint checks:** mint/freeze authority and Token-2022 traps (permanent delegate, transfer hook, transfer fee, default-frozen accounts).
@@ -99,7 +100,9 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 | ≥ 40% / ≥ 20% of supply in non-LP program accounts (locker, vesting, other pool) | +8 / +4 |
 | −50% in 24h / +300% in 24h | +8 / +6 |
 | 24h volume < $1k | +6 |
-| Unique sellers > 2× unique buyers (24h) | +5 |
+| Recent sell pressure: sell/buy ratio ≥ 3× in the last 1h / ≥ 1.5× in 1h / ≥ 2× in 6h / ≥ 1.5× in 6h (highest applies, +2 if both windows are elevated, max +12) | +10 / +5 / +6 / +3 |
+| Developer wallet sold in the analyzed trades | +10 |
+| Top-10/20 holder(s) selling: ≥ 2 holders or ≥ $1k sold / one small seller | +8 / +4 |
 | Mint authority revoked / pool older than 180 days / wide distribution | −3 each |
 | GT Score ≥ 70 | −4 |
 
@@ -147,6 +150,7 @@ CoinGecko is the core data source. Every market, holder, pool and score number i
 | `GET /onchain/networks/solana/tokens/{address}/info` | GT Score + breakdown, holder count & distribution (top 10 / 11–20 / 21–40 / rest), mint/freeze flags, developer holding, honeypot flag, socials |
 | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` | price, FDV, market cap, total reserve (liquidity), 24h volume, price change, transactions (buys/sells, buyers/sellers), pool creation dates, pool DEX ids |
 | `GET /onchain/networks/solana/tokens/{address}/top_holders` | top holder list with labels (e.g. LP) |
+| `GET /onchain/networks/solana/pools/{pool}/trades?token={address}` | the last 300 trades (past 24h) of the most liquid pool; `token=` makes buy/sell relative to the scanned token. Used for USD sell/buy volume and to see which wallets sold. |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}` | live data for all analog tokens in a single call |
 | `GET /coins/markets?ids=…` | ATH, ATH date, % from ATH and circulating supply, for the scanned token and every analog |
 
@@ -155,6 +159,7 @@ CoinGecko is the core data source. Every market, holder, pool and score number i
 | Report section | CoinGecko data |
 |---|---|
 | **Risk score** | holder concentration, developer holding, holder count, liquidity, liquidity/mcap, pool age, 24h price change, buyers vs sellers, 24h volume, % from ATH, GT Score, honeypot flag |
+| **Recent sell pressure** | For 1h and 6h: USD sold vs bought, from `pools/{pool}/trades`, used when the 300 fetched trades cover at least 80% of the window. Otherwise the ratio falls back to the pool transaction counts (`transactions.h1` / `h6`, summed over the top pools). Sellers in those trades are matched against `top_holders` (labelled LPs and on-chain program accounts excluded) and the `developer_address` from `info`. |
 | **Holder concentration** | distribution buckets from `info`; top holders and their LP labels from `top_holders`. Labelled LP pools are excluded from concentration. |
 | **Liquidity & market** | `top_pools` reserves, market cap, FDV, volume, buys/sells; ATH and drawdown from `coins/markets` |
 | **GT Score** | `gt_score` and `gt_score_details` (pool, transaction, creation, info, holders), `gt_verified` |
@@ -183,6 +188,8 @@ Solana is used to read on-chain truth that market data can't show, and to let us
 | `getLatestBlockhash` | building the Memo attestation transaction |
 | `getSignaturesForAddress` | reading back a wallet's previous autopsy memos (`/api/history`) |
 | `sendTransaction` | relay for wallets that can only `signTransaction` (`/api/send`) |
+
+The `getMultipleAccounts` classification is also used by the sell-pressure check, so pools and program accounts in the top-holder list are never reported as “selling holders”.
 
 These reads feed the risk score directly. An active mint authority, freeze authority, permanent delegate, transfer hook, transfer fee or default-frozen state adds risk points, and non-LP program accounts holding ≥ 20% of supply are flagged.
 
@@ -248,6 +255,7 @@ Shortened `/api/autopsy` response for LIBRA (values from a live call; market val
   "summary": "📁 This token is in our case library: LIBRA (2025-02) — … Given its current state, its profile most resembles POPCAT (2023-12) — 67% similar — …",
   "knownCase": { "symbol": "LIBRA", "outcome": "rug", "reason": "…" },
   "analogs": [{ "symbol": "POPCAT", "similarity": 67, "outcome": "pump", "headline": "…", "traits": { "same": ["…"], "diff": ["…"] }, "now": { "priceUsd": 0.0282, "fromAth": -98.6 } }],
+  "sellPressure": { "pool": { "name": "LIBRA / SOL" }, "tradesAnalyzed": 30, "coverageHours": 24, "h1": { "ratio": 0.5, "ratioBy": "count", "sells": 4, "buys": 8 }, "h6": { "…": "…" }, "topHolderSellers": [], "developerSold": null },
   "metrics": { "priceUsd": 0.00142, "marketCapUsd": 427015, "liquidityUsd": 393874, "liqToMcap": 0.92, "volume24hUsd": 69.5, "ageText": "22 months" },
   "ath": { "usd": 0.7529, "date": "2025-02-17T08:40:47.000Z", "fromAthPct": -99.81 },
   "gt": { "score": 42.2, "details": { "pool": 42.857, "transaction": 0, "creation": 100, "info": 100, "holders": 75 } },
