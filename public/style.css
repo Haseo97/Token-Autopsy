@@ -106,3 +106,15 @@ footer{display:flex;gap:10px;justify-content:center;padding:24px;color:var(--mut
 .blink-input:focus{border-color:var(--acc)}
 .share-row{display:flex;gap:8px;margin-bottom:8px}
 .share-row input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0f0d18;color:var(--mut);font:12px ui-monospace,Consolas,monospace}
+
+/* GitHub button + Q&A */
+.gh{padding:9px 12px}
+.gh svg{display:block}
+@media(max-width:600px){.gh span{display:none}}
+.faq-item{border-bottom:1px solid var(--line);padding:4px 0}
+.faq-item:last-child{border-bottom:0}
+.faq-item summary{cursor:pointer;padding:10px 0;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:'+';color:var(--mut);font-weight:700}
+.faq-item[open] summary::after{content:'–'}
+.faq-item p{margin:0 0 12px;color:#cfcaf0;font-size:14px}
