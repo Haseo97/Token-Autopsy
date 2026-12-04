@@ -45,6 +45,7 @@ Most pre-swap checkers stop at a list of red flags (“mint authority: off”, �
 - **Historical analogs:** the 3 closest cases from a library of 11 real tokens + 2 scam archetypes, with shared traits, key differences, launch venue, a size comparison, and where each case trades today.
 - **Holder concentration:** top 10 / 11–20 / 21–40 / rest, top-10 holder list, developer holding, LP share, and wallet vs program accounts.
 - **Recent sell pressure:** sell vs buy ratio for the last 1h and 6h, plus whether top holders or the developer wallet are selling, explained in plain language and counted in the risk score.
+- **Exit check (Jupiter):** quotes buying $100 of the token and selling it straight back, e.g. *“Buy $100, sell it right back: you'd get $82”*. Warns when there is no sell route (possible honeypot).
 - **Liquidity & market:** liquidity, market cap, liquidity/mcap ratio, 24h volume and price change, pool age, buys/sells, ATH and drawdown.
 - **GT Score** with breakdown (pool, transaction, creation, info, holders) and honeypot flag.
 - **On-chain mint checks:** mint/freeze authority and Token-2022 traps (permanent delegate, transfer hook, transfer fee, default-frozen accounts).
@@ -102,6 +103,10 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 | 24h volume < $1k | +6 |
 | Recent sell pressure: sell/buy ratio ≥ 3× in the last 1h / ≥ 1.5× in 1h / ≥ 2× in 6h / ≥ 1.5× in 6h (highest applies, +2 if both windows are elevated, max +12) | +10 / +5 / +6 / +3 |
 | Developer wallet sold in the analyzed trades | +10 |
+| Exit check: Jupiter finds a buy route but no sell route | +35 |
+| Exit check: round-trip loss ≥ 50% / ≥ 20% / ≥ 8% / ≥ 3% | +25 / +15 / +7 / +2 |
+| Exit check: not tradable on Jupiter (no buy route) | +5 |
+| Exit check: round-trip loss < 3% | −2 |
 | Top-10/20 holder(s) selling: ≥ 2 holders or ≥ $1k sold / one small seller | +8 / +4 |
 | Mint authority revoked / pool older than 180 days / wide distribution | −3 each |
 | GT Score ≥ 70 | −4 |
@@ -172,6 +177,16 @@ CoinGecko is the core data source. Every market, holder, pool and score number i
 - `COINGECKO_API_TIER=pro` uses `pro-api.coingecko.com` with `x-cg-pro-api-key`. `demo` uses `api.coingecko.com` with `x-cg-demo-api-key`.
 - Responses are cached in memory per serverless instance: 60 s for token data, 2 min for token info, 5 min for top holders and 10 min for analog status and markets. Concurrent identical requests are deduplicated.
 - “Data by CoinGecko API” appears in the site footer, in every Blink description and inside every on-chain memo.
+
+### Exit check (Jupiter)
+
+Each autopsy also asks Jupiter whether you could actually get out:
+
+1. `GET https://api.jup.ag/swap/v2/build?inputMint=USDC&outputMint=<token>&amount=100000000&slippageBps=100&taker=<any wallet>` quotes buying **$100** of the token.
+2. `GET …/build?inputMint=<token>&outputMint=USDC&amount=<tokens from step 1>` quotes selling exactly that amount straight back.
+3. The difference is shown as *“Buy $100, sell it right back: you'd get $X (−Y%)”*. It includes price impact both ways and any Token-2022 transfer tax.
+
+`/build` uses Metis routing and, according to the [Jupiter docs](https://developers.jup.ag/docs/api-reference/swap/build), charges no swap fees. It also never returns a signed transaction here: the `taker` is only needed to shape the quote. If step 1 works but step 2 returns *No routes found*, the report warns that the token may not be sellable. Keyless calls are limited to 0.5 requests per second, so calls are serialized about 2.1 s apart and results are cached for 60 s. Set `JUPITER_API_KEY` to raise the limit.
 
 ---
 
@@ -256,6 +271,7 @@ Shortened `/api/autopsy` response for LIBRA (values from a live call; market val
   "knownCase": { "symbol": "LIBRA", "outcome": "rug", "reason": "…" },
   "analogs": [{ "symbol": "POPCAT", "similarity": 67, "outcome": "pump", "headline": "…", "traits": { "same": ["…"], "diff": ["…"] }, "now": { "priceUsd": 0.0282, "fromAth": -98.6 } }],
   "sellPressure": { "pool": { "name": "LIBRA / SOL" }, "tradesAnalyzed": 30, "coverageHours": 24, "h1": { "ratio": 0.5, "ratioBy": "count", "sells": 4, "buys": 8 }, "h6": { "…": "…" }, "topHolderSellers": [], "developerSold": null },
+  "exit": { "status": "ok", "amountUsd": 100, "backUsd": 98.08, "lossPct": 1.92, "buyRoute": ["…"], "sellRoute": ["…"] },
   "metrics": { "priceUsd": 0.00142, "marketCapUsd": 427015, "liquidityUsd": 393874, "liqToMcap": 0.92, "volume24hUsd": 69.5, "ageText": "22 months" },
   "ath": { "usd": 0.7529, "date": "2025-02-17T08:40:47.000Z", "fromAthPct": -99.81 },
   "gt": { "score": 42.2, "details": { "pool": 42.857, "transaction": 0, "creation": 100, "info": 100, "holders": 75 } },
@@ -279,6 +295,8 @@ api/
   send.js               POST /api/send (signed-tx relay)
 lib/
   coingecko.js          CoinGecko API client (Pro/Demo)
+  sellpressure.js       1h/6h sell pressure + top holders / developer selling
+  jupiter.js            Jupiter Swap API v2 /build client, $100 round-trip exit check
   solana.js             RPC reads, holder classification, Memo tx builder
   b58.js                base58 + ed25519 on-curve check (no deps)
   autopsy.js            feature extraction, risk score, analog matching, narrative (EN/ID)
@@ -321,6 +339,7 @@ Example addresses to try:
 |---|---|---|---|
 | `COINGECKO_API_KEY` | yes | — | Your CoinGecko API key. Keep it server-side only. |
 | `COINGECKO_API_TIER` | no | `pro` | `pro` uses `pro-api.coingecko.com` + `x-cg-pro-api-key`; `demo` uses `api.coingecko.com` + `x-cg-demo-api-key`. |
+| `JUPITER_API_KEY` | no | — | Jupiter Developer Platform key, sent as `x-api-key`. Optional; keyless works at 0.5 req/s. |
 | `SOLANA_RPC_URL` | no | `https://api.mainnet-beta.solana.com` | Any mainnet RPC. A free Helius / QuickNode / Triton endpoint is recommended for production because the public RPC is rate-limited. |
 
 Never commit `.env.local`. `.gitignore` already excludes it.

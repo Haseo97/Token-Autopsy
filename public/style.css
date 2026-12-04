@@ -128,3 +128,11 @@ footer{display:flex;gap:10px;justify-content:center;padding:24px;color:var(--mut
 .sp-holders{font-size:13px;margin-top:6px}.sp-holders ul{margin:6px 0;padding-left:18px}
 .bad{color:#ff8a9b}
 .tag.sold{background:#3b1219;color:#ff8a9b}
+
+/* Exit check */
+.exit-main{border-radius:12px;padding:12px 14px;margin-bottom:8px;border:1px solid var(--line)}
+.exit-num{font-size:30px;font-weight:800;margin:2px 0}.exit-num span{font-size:15px;font-weight:600}
+.exit-good{background:#0d1f16;border-color:#1f5b3a}.exit-good .exit-num span{color:#6ee7a0}
+.exit-warn{background:#1f1a0d;border-color:#5b4a1f}.exit-warn .exit-num span{color:#ffd166}
+.exit-bad{background:#1d0f16;border-color:#5b1f2a}.exit-bad .exit-num span{color:#ff8a9b}
+p.exit-bad{padding:12px 14px;border-radius:12px;border:1px solid #5b1f2a;color:#ffb4c0;margin:0}

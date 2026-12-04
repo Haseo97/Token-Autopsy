@@ -22,6 +22,11 @@ const I18N = {
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
     launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue',
+    exTitle: '🚪 Exit check (Jupiter)', exLine: 'Buy ${a}, sell it right back → you get', exLoss: 'lost on the round trip',
+    exNoSell: '⛔ Jupiter found a route to buy but NO route to sell. This token may be impossible to sell.',
+    exNoBuy: 'Jupiter found no route to buy this token, so the exit check could not run.',
+    exUnavailable: 'Exit check unavailable right now (Jupiter busy). Try again in a moment.',
+    exRoutes: 'Routes', exNote: 'Quote only, using USDC and 1% max slippage. Nothing is signed. Includes price impact both ways and any token transfer tax.',
     spTitle: '📉 Recent sell pressure', spH1: 'Last 1 hour', spH6: 'Last 6 hours', spSold: 'sold', spBought: 'bought', spTx: 'sells / buys',
     spCoverage: 'Trade data covers the last {h}h', spNoData: 'Not enough recent trading to judge sell pressure.', spHolders: 'Top holders selling',
     spNoHolderSells: 'No top holder sold in the analyzed trades.', spDev: 'Developer wallet sold', spRatio: 'sell/buy', spSoldTag: 'sold',
@@ -51,6 +56,11 @@ const I18N = {
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
     launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch',
+    exTitle: '🚪 Cek bisa-keluar (Jupiter)', exLine: 'Beli ${a}, dijual lagi dapat', exLoss: 'hilang saat beli lalu jual',
+    exNoSell: '⛔ Jupiter menemukan rute beli tapi TIDAK ADA rute jual. Token ini mungkin tidak bisa dijual.',
+    exNoBuy: 'Jupiter tidak menemukan rute untuk membeli token ini, jadi cek bisa-keluar tidak bisa dilakukan.',
+    exUnavailable: 'Cek bisa-keluar sedang tidak tersedia (Jupiter sibuk). Coba lagi sebentar.',
+    exRoutes: 'Rute', exNote: 'Hanya quote, memakai USDC dengan slippage maks. 1%. Tidak ada yang ditandatangani. Sudah termasuk price impact dua arah dan pajak transfer token (jika ada).',
     spTitle: '📉 Tekanan jual terbaru', spH1: '1 jam terakhir', spH6: '6 jam terakhir', spSold: 'dijual', spBought: 'dibeli', spTx: 'jual / beli',
     spCoverage: 'Data transaksi mencakup {h} jam terakhir', spNoData: 'Belum cukup transaksi untuk menilai tekanan jual.', spHolders: 'Top holder yang menjual',
     spNoHolderSells: 'Tidak ada top holder yang menjual di transaksi yang dianalisis.', spDev: 'Wallet developer menjual', spRatio: 'jual/beli', spSoldTag: 'menjual',
@@ -201,7 +211,7 @@ function render(r) {
     </div>`;
   }).join('');
 
-  const SRC = { solana: T('srcSolana'), coingecko: T('srcCG') };
+  const SRC = { solana: T('srcSolana'), coingecko: T('srcCG'), jupiter: 'Jupiter' };
   $('factors').innerHTML = r.risk.factors.map((f) => `<li><div>${SEV_ICON[f.severity] || '•'}</div>
     <div><b>${esc(f.title)}<span class="src">${SRC[f.source] || T('srcBoth')}</span></b><span>${esc(f.human)}</span></div>
     <div class="pts">${f.points > 0 ? '+' : ''}${f.points}</div></li>`).join('');
@@ -235,6 +245,7 @@ function render(r) {
     ${r.ath?.usd ? `<div>${T('ath')}<b>${usd(r.ath.usd)}</b></div><div>${T('fromAthL')}<b style="color:${r.ath.fromAthPct < -50 ? '#ff8a9b' : '#6ee7a0'}">${pct(r.ath.fromAthPct)}</b></div>` : ''}`;
 
   renderSellPressure(r);
+  renderExit(r);
 
   const g = r.gt;
   $('gtBox').innerHTML = `<div class="gtbig">${g.score !== null ? g.score.toFixed(1) : 'n/a'}<span class="muted small"> /100 ${g.verified ? T('verified') : ''}</span></div>
@@ -253,6 +264,23 @@ function render(r) {
     : `<div class="muted">${T('cantRead')} (${esc(o.error || 'not a mint')}).</div>`;
 }
 
+function renderExit(r) {
+  const ex = r.exit;
+  const box = $('exitBox');
+  if (!ex) { box.innerHTML = '<p class="muted">—</p>'; return; }
+  if (ex.status === 'no_sell_route') { box.innerHTML = `<p class="exit-bad">${T('exNoSell')}</p>`; return; }
+  if (ex.status === 'no_buy_route') { box.innerHTML = `<p class="muted">${T('exNoBuy')}</p>`; return; }
+  if (ex.status !== 'ok') { box.innerHTML = `<p class="muted">${T('exUnavailable')}</p>`; return; }
+  const tone = ex.lossPct >= 20 ? 'bad' : ex.lossPct >= 8 ? 'warn' : 'good';
+  box.innerHTML = `<div class="exit-main exit-${tone}">
+      <div class="small muted">${T('exLine').replace('{a}', ex.amountUsd)}</div>
+      <div class="exit-num">${usd(ex.backUsd)} <span>(${ex.lossPct >= 0 ? '−' : '+'}${Math.abs(ex.lossPct).toFixed(1)}%)</span></div>
+      ${ex.lossUsd > 0 ? `<div class="small">${usd(ex.lossUsd)} ${T('exLoss')}</div>` : ''}
+    </div>
+    <div class="small muted">${T('exRoutes')}: ${esc(ex.buyRoute.join(' → ') || '?')} / ${esc(ex.sellRoute.join(' → ') || '?')}</div>
+    <p class="muted small">${T('exNote')}</p>`;
+}
+
 function renderSellPressure(r) {
   const sp = r.sellPressure;
   const box = $('spBox');
@@ -264,7 +292,7 @@ function renderSellPressure(r) {
     const hot = ratio !== null && ratio >= 1.5;
     return `<div class="sp-row">
       <div class="sp-head"><b>${label}</b><span class="${hot ? 'bad' : 'muted'}">${ratio !== null ? `${ratio.toFixed(1)}× ${T('spRatio')}` : 'n/a'}</span></div>
-      <div class="sp-bar"><i class="sell" style="width:${sellPct}%"></i><i class="buy" style="width:${100 - sellPct}%"></i></div>
+      <div class="sp-bar">${ratio === null ? '' : `<i class="sell" style="width:${sellPct}%"></i><i class="buy" style="width:${100 - sellPct}%"></i>`}</div>
       <div class="sp-meta">${w.ratioBy === 'usd'
         ? `<span>🔴 ${usd(w.sellUsd)} ${T('spSold')}</span><span>🟢 ${usd(w.buyUsd)} ${T('spBought')}</span>`
         : ''}<span>${w.sells.toLocaleString('en-US')} / ${w.buys.toLocaleString('en-US')} ${T('spTx')}</span></div>
