@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Token Autopsy — Risk score + Historical Analog for Solana tokens</title>
+<meta name="description" content="Paste a Solana token mint address → risk score, holder concentration, liquidity, GT Score and a historical analog (similar tokens that pumped or rugged). Data by CoinGecko API." />
+<link rel="icon" href="/api/card" />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">🔬 <b>Token Autopsy</b><span>Solana</span></a>
+  <div class="top-right">
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="en">EN</button><button data-lang="id">ID</button>
+    </div>
+    <button id="connectBtn" class="btn ghost" data-i18n="connect">Connect Wallet</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 data-i18n="heroTitle">Dissect any Solana token in 3 seconds.</h1>
+    <p data-i18n-html="heroSub"></p>
+    <form id="form" class="search">
+      <input id="addr" autocomplete="off" spellcheck="false" data-i18n-ph="placeholder" />
+      <button class="btn primary" type="submit" data-i18n="analyze">Autopsy</button>
+    </form>
+    <div class="chips" id="chips"></div>
+  </section>
+
+  <section id="loading" class="hidden card center"><div class="spinner"></div><p data-i18n="loading"></p></section>
+  <section id="error" class="hidden card err"></section>
+
+  <section id="result" class="hidden">
+    <div class="grid head">
+      <div class="card tokencard">
+        <div class="tok">
+          <img id="tImg" alt="" />
+          <div>
+            <h2 id="tName"></h2>
+            <code id="tAddr"></code>
+          </div>
+        </div>
+        <p id="summary" class="summary"></p>
+        <div id="knownCase" class="known hidden"></div>
+        <div class="actions">
+          <button id="attestBtn" class="btn primary" data-i18n="attest">⛓️ Record autopsy on-chain</button>
+          <a id="blinkBtn" class="btn ghost" target="_blank" rel="noopener" data-i18n="blink">⚡ Open as Blink</a>
+          <button id="copyBtn" class="btn ghost" data-i18n="copy">🔗 Copy link</button>
+        </div>
+        <p id="attestMsg" class="muted small"></p>
+      </div>
+      <div class="card gaugecard">
+        <svg viewBox="0 0 200 120" class="gauge"><path d="M20 110 A80 80 0 0 1 180 110" class="g-bg"/><path id="gArc" d="M20 110 A80 80 0 0 1 180 110" class="g-fg"/></svg>
+        <div class="gnum"><span id="score">0</span><small>/100</small></div>
+        <div id="level" class="level"></div>
+        <div class="muted small" data-i18n="gaugeNote"></div>
+      </div>
+    </div>
+
+    <h3 class="sec" data-i18n="analogTitle"></h3>
+    <div id="analogs" class="grid three"></div>
+
+    <h3 class="sec" data-i18n="findings"></h3>
+    <div class="card"><ul id="factors" class="factors"></ul></div>
+
+    <div class="grid two">
+      <div class="card">
+        <h3 data-i18n="holderTitle"></h3>
+        <div id="distBar" class="distbar"></div>
+        <div id="distLegend" class="legend"></div>
+        <div id="holderStats" class="stats"></div>
+        <table class="tbl" id="holdersTbl"></table>
+        <p class="muted small" data-i18n-html="programNote"></p>
+      </div>
+      <div>
+        <div class="card">
+          <h3 data-i18n="marketTitle"></h3>
+          <div id="marketStats" class="stats"></div>
+        </div>
+        <div class="card">
+          <h3>🦎 GT Score</h3>
+          <div id="gtBox"></div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="onchainTitle"></h3>
+          <div id="onchainBox" class="stats"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="historySec" class="hidden">
+    <h3 class="sec" data-i18n="historyTitle"></h3>
+    <div class="card"><ul id="history" class="history"></ul></div>
+  </section>
+
+  <section class="how card">
+    <h3 data-i18n="howTitle"></h3>
+    <ol data-i18n-html="howList"></ol>
+    <p class="muted small" data-i18n="disclaimer"></p>
+  </section>
+</main>
+
+<div id="walletModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="modal-head"><b data-i18n="pickWallet">Select a wallet</b><button id="modalClose" class="x" aria-label="close">✕</button></div>
+    <div id="walletList" class="wallet-list"></div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+
+<footer>
+  <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" class="cg">🦎 Data by CoinGecko API</a>
+  <span>·</span><span>Built on Solana</span>
+  <span>·</span><a href="/api/actions/autopsy" target="_blank">Action endpoint</a>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

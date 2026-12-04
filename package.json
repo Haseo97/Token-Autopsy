@@ -1,0 +1,14 @@
+{
+  "name": "token-autopsy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Instant Token Autopsy + Historical Analog for Solana tokens. Data by CoinGecko API.",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {}
+}
