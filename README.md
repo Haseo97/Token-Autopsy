@@ -12,6 +12,13 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 
 **Live demo:** https://token-autopsy-beta.vercel.app · **Blink:** https://token-autopsy-beta.vercel.app/blink
 
+## Why Token Autopsy is different
+
+1. **Historical analogs with sources.** Every scan is matched against 26 real Solana cases (plus 3 archetypes) whose numbers are measured from the CoinGecko API and Solana RPC, and each case cites the sources for what happened. → [TRUMP report: closest analog MELANIA, with 4 sources](https://token-autopsy-beta.vercel.app/?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en)
+2. **Catches what a flag list misses.** On CARDS, 54.5% of the supply sits in one program address that isn't a known locker or vesting contract, so it can't be assumed locked and the score is held at least at MEDIUM. → [CARDS report](https://token-autopsy-beta.vercel.app/?address=CARDSccUMFKoPRZxt5vt3ksUbxEFEcnZ3H2pd3dKxYjp&lang=en)
+3. **Risk-gated swap in a Blink.** HIGH and CRITICAL tokens need a ticked risk confirmation before the Jupiter swap, honeypots and tokens with no sell route get no swap button, and Token Autopsy adds no platform fee. → [TRUMP Blink (HIGH risk)](https://token-autopsy-beta.vercel.app/blink?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en) · [on-chain proof of a swap made from it](docs/swap-onchain.png)
+4. **Tested, not tuned.** `npm test` replays frozen API responses for 29 real tokens (9 fixed, 20 random from CoinGecko trending and new pools) offline, without an API key. Its 267 tests check general rules rather than exact scores: risk floors, official-issuer stablecoins, unsellable tokens, sell-pressure ratios, program labels and EN/ID text. → [test/score.test.mjs](test/score.test.mjs)
+
 ### Screenshots
 
 **Opening `/`:** a real autopsy (TRUMP, HIGH risk, closest analog MELANIA) loads instantly with a *Sample demo* badge. Paste any mint to scan your own token.
