@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  /* One burned-in caption, rendered to a transparent 1280x720 PNG: white text in a dark pill at the bottom. */
+  html,body{margin:0;width:1280px;height:720px;background:transparent}
+  .wrap{position:absolute;left:0;right:0;bottom:34px;display:flex;justify-content:center}
+  .pill{max-width:1220px;padding:12px 26px;border-radius:999px;background:rgba(12,10,22,.86);border:1px solid rgba(255,255,255,.12);
+    color:#fff;font:600 25px/1.3 "Segoe UI",system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+</style>
+</head>
+<body><div class="wrap"><div class="pill" id="t"></div></div>
+<script>document.getElementById('t').textContent = decodeURIComponent(location.hash.slice(1));</script>
+</body>
+</html>

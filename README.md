@@ -1,5 +1,9 @@
 # 🔬 Token Autopsy — Instant Token Autopsy + Historical Analog for Solana
 
+[![30-second demo of Token Autopsy](docs/demo-30s.gif)](docs/demo-30s.mp4)
+
+30-second demo: what a flag list doesn't tell you.
+
 Paste a Solana token mint address and get, in plain language:
 
 - a **risk score (0–100)** with the reasons behind it,
@@ -404,6 +408,8 @@ scripts/
   build-analogs.mjs     regenerates lib/analog-profiles.js from real data
   build-demo.mjs        regenerates the instant-demo snapshots in public/demo/
   build-fixtures.mjs    records offline test fixtures (raw CoinGecko / Solana RPC / Jupiter responses)
+  video/                30 s teaser from the live site (Playwright + ffmpeg, not a project dependency):
+                        node scripts/video/record.mjs && node scripts/video/render.mjs
 test/
   score.test.mjs        risk-score consistency rules (node:test, offline)
   support/replay.mjs    fetch record/replay, frozen clock, in-process Blink call
