@@ -195,3 +195,7 @@ select.blink-input{font-family:inherit}
 @media(max-width:960px){.steps{grid-template-columns:1fr 1fr}}
 @media(max-width:640px){.steps,.compare{grid-template-columns:1fr}.flow{flex-direction:column}.flow .arrow{transform:rotate(90deg)}}
 @media(max-width:600px){.top{padding:12px 14px;gap:8px}.brand{font-size:16px}.brand span{display:none}.top-right{gap:6px}#connectBtn{padding:9px 10px;font-size:13px}.lang button{padding:8px 9px}}
+.sp-info{display:inline-block;margin:0 0 8px;padding:3px 9px;border-radius:10px;background:#1f2b3d;color:#a9cdf5}
+.sp-row .sp-info{margin:6px 0 0}
+.sp-sample{margin-top:5px;color:var(--mut)}
+#spBox > .sp-sample{margin:0 0 12px}

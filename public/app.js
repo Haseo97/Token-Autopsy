@@ -42,7 +42,8 @@ const I18N = {
     spCoverage: 'Trade data covers the last {h}h', spNoData: 'Not enough recent trading to judge sell pressure.', spHolders: 'Top holders selling',
     spNoHolderSells: 'No top holder sold in the analyzed trades.', spDev: 'Developer wallet sold', spRatio: 'sell/buy', spSoldTag: 'sold',
     spSource: 'From the most liquid pool ({pool}), CoinGecko trades + pool transactions.',
-    spCountNote: 'USD volume isn\'t reliable for this window (too many trades, one side under $100 or only a few trades, or the main pool disagrees with all pools combined), so the ratio uses transaction counts from all pools.',
+    spWhy: { busy: 'Busy token, so the ratio uses transaction counts.', thin: 'Few trades, so the ratio uses transaction counts.', disagree: "The main pool doesn't represent all pools, so the ratio uses transaction counts." },
+    spSampleTag: 'sample', spSampleLine: 'Last {n} trades (±{m} min): {sold} sold vs {bought} bought',
     spCapped: 'capped at 10×',
 
   },
@@ -88,7 +89,8 @@ const I18N = {
     spCoverage: 'Data transaksi mencakup {h} jam terakhir', spNoData: 'Belum cukup transaksi untuk menilai tekanan jual.', spHolders: 'Top holder yang menjual',
     spNoHolderSells: 'Tidak ada top holder yang menjual di transaksi yang dianalisis.', spDev: 'Wallet developer menjual', spRatio: 'jual/beli', spSoldTag: 'menjual',
     spSource: 'Dari pool paling likuid ({pool}), data trades + transaksi pool CoinGecko.',
-    spCountNote: 'Volume USD di rentang ini tidak bisa diandalkan (transaksi terlalu banyak, salah satu sisi di bawah $100 atau hanya sedikit transaksi, atau pool utama berlawanan arah dengan gabungan semua pool), jadi rasionya memakai jumlah transaksi dari semua pool.',
+    spWhy: { busy: 'Token ramai, jadi rasio dihitung dari jumlah transaksi.', thin: 'Transaksinya sedikit, jadi rasio dihitung dari jumlah transaksi.', disagree: 'Pool utama tidak mewakili semua pool, jadi rasio dihitung dari jumlah transaksi.' },
+    spSampleTag: 'sampel', spSampleLine: '{n} trade terakhir (±{m} menit): {sold} dijual vs {bought} dibeli',
     spCapped: 'dibatasi maks. 10×',
 
   },
@@ -386,7 +388,12 @@ function renderSellPressure(r) {
   const box = $('spBox');
   if (sp?.skipped) { box.innerHTML = `<p class="muted">${T('spSkipStable')}</p>`; return; }
   if (!sp || (!sp.tradesAnalyzed && !(sp.h6.buys + sp.h6.sells))) { box.innerHTML = `<p class="muted">${T('spNoData')}</p>`; return; }
-  const row = (w, label) => {
+  // Where the "why counts?" notes go: shared reason once above the windows, otherwise under each window.
+  const L = window.spNoteLayout(sp);
+  const notes = (items) => items.map((it) => (it.kind === 'reason'
+    ? `<div class="sp-info small">ⓘ ${T('spWhy')[it.reason]}</div>`
+    : `<div class="sp-sample small"><span class="tag">${T('spSampleTag')}</span> ${fmt(T('spSampleLine'), { n: it.trades, m: it.minutes, sold: usd(it.sold), bought: usd(it.bought) })}</div>`)).join('');
+  const row = (w, label, key) => {
     const tot = w.buyUsd + w.sellUsd;
     const sellPct = w.ratioBy === 'usd' && tot ? (w.sellUsd / tot) * 100 : (w.buys + w.sells ? (w.sells / (w.buys + w.sells)) * 100 : 50);
     const ratio = w.ratio;
@@ -397,11 +404,11 @@ function renderSellPressure(r) {
       <div class="sp-meta">${w.ratioBy === 'usd'
         ? `<span>🔴 ${usd(w.sellUsd)} ${T('spSold')}</span><span>🟢 ${usd(w.buyUsd)} ${T('spBought')}</span>`
         : ''}<span>${w.sells.toLocaleString('en-US')} / ${w.buys.toLocaleString('en-US')} ${T('spTx')}</span></div>
-      ${w.ratioBy === 'count' ? `<div class="muted small">${T('spCountNote')}</div>` : ''}
+      ${notes(L[key])}
     </div>`;
   };
   const hs = sp.topHolderSellers || [];
-  box.innerHTML = `${row(sp.h1, T('spH1'))}${row(sp.h6, T('spH6'))}
+  box.innerHTML = `${notes(L.top)}${row(sp.h1, T('spH1'), 'h1')}${row(sp.h6, T('spH6'), 'h6')}
     <div class="sp-holders"><b>${T('spHolders')}</b>${hs.length
       ? `<ul>${hs.slice(0, 5).map((h) => `<li><a href="https://solscan.io/account/${h.address}" target="_blank">#${h.rank} <code>${short(h.address)}</code></a> — ${usd(h.soldUsd)} (${h.sells}×)</li>`).join('')}</ul>`
       : `<p class="muted small">${T('spNoHolderSells')}</p>`}

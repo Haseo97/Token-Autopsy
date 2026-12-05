@@ -230,3 +230,74 @@ describe('floors never lower a score', () => {
   }
 });
 
+
+// ------------------------------------------------------------------ sell-pressure card: fallback reasons and notes
+await import('../public/sp-layout.js'); // defines globalThis.spNoteLayout (same file the browser loads)
+const REASONS = ['busy', 'thin', 'disagree'];
+
+describe('sell pressure: fallbackReason is busy / thin / disagree whenever counts are used', () => {
+  eachMatching((c) => c.en.sellPressure && !c.en.sellPressure.skipped,
+    (c) => {
+      for (const h of ['h1', 'h6']) {
+        const w = c.en.sellPressure[h];
+        if (w.ratioBy === 'count') assert.ok(REASONS.includes(w.fallbackReason), `${h}: fallbackReason ${w.fallbackReason}`);
+        else assert.equal(w.fallbackReason, null, `${h}: fallbackReason set while ratioBy=${w.ratioBy}`);
+        const s = w.sampleUsd;
+        assert.ok(s && Number.isFinite(s.sold) && Number.isFinite(s.bought) && Number.isInteger(s.minutes) && s.minutes >= 0, `${h}: bad sampleUsd ${JSON.stringify(s)}`);
+      }
+    },
+    'sell pressure computed');
+});
+
+/** Every note in one card, as the text that would be shown (reason texts are distinct per reason, checked below). */
+function cardNotes(sp) {
+  const L = globalThis.spNoteLayout(sp);
+  const items = [...L.top, ...L.h1, ...L.h6];
+  return { L, keys: items.map((it) => (it.kind === 'reason' ? `reason:${it.reason}` : `sample:${it.trades}:${it.minutes}:${it.sold}:${it.bought}`)) };
+}
+function assertCardNotes(sp) {
+  const { L, keys } = cardNotes(sp);
+  assert.equal(new Set(keys).size, keys.length, `a note appears twice: ${keys.join(' | ')}`);
+  for (const h of ['h1', 'h6']) {
+    const w = sp[h];
+    if (w?.ratioBy !== 'count') continue;
+    const shown = [...L.top, ...L[h]].some((it) => it.kind === 'reason' && it.reason === w.fallbackReason);
+    assert.ok(shown, `${h}: reason ${w.fallbackReason} is not shown`);
+    if (w.fallbackReason === 'busy') assert.ok([...L.top, ...L[h]].some((it) => it.kind === 'sample'), `${h}: busy without a sample line`);
+  }
+}
+
+describe('sell-pressure card: no note is shown twice (real fixtures)', () => {
+  eachMatching((c) => c.en.sellPressure && !c.en.sellPressure.skipped, (c) => assertCardNotes(c.en.sellPressure), 'sell pressure computed');
+});
+
+describe('sell-pressure card: no note is shown twice (every reason combination)', () => {
+  const win = (ratioBy, fallbackReason, minutes) => ({ ratioBy, fallbackReason, sampleUsd: { sold: 1200, bought: 800, minutes } });
+  const combos = [
+    ['usd', null], ['busy', 'busy'], ['thin', 'thin'], ['disagree', 'disagree'],
+    ['thin', 'busy'], ['busy', 'thin'], ['usd', 'busy'], ['disagree', 'thin'], ['thin', 'usd'], ['usd', 'disagree'],
+  ];
+  for (const [a, b] of combos) {
+    it(`1h ${a} / 6h ${b ?? 'none'}`, () => {
+      const mk = (r, m) => (r === 'usd' ? win('usd', null, m) : r ? win('count', r, m) : { ratioBy: null, fallbackReason: null, sampleUsd: { sold: 0, bought: 0, minutes: 0 } });
+      const sp = { tradesAnalyzed: 300, h1: mk(a, 25), h6: mk(b, 25) };
+      assertCardNotes(sp);
+      const L = globalThis.spNoteLayout(sp);
+      if (a !== 'usd' && a === b) assert.equal(L.h1.length + L.h6.length, 0, 'a shared reason must only appear above the windows');
+    });
+  }
+});
+
+describe('sell-pressure card texts exist in EN and ID, one distinct text per reason', () => {
+  const src = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'app.js'), 'utf8');
+  const blocks = [...src.matchAll(/spWhy: \{([^}]*)\}/g)].map((m) => m[1]);
+  it('two language blocks (EN, ID)', () => assert.equal(blocks.length, 2));
+  for (const [i, b] of blocks.entries()) {
+    it(i === 0 ? 'EN' : 'ID', () => {
+      const texts = REASONS.map((r) => (b.match(new RegExp(r + ": (['\"])(.+?)\\1")) || [])[2]);
+      texts.forEach((t, k) => assert.ok(t && t.trim(), `missing text for ${REASONS[k]}`));
+      assert.equal(new Set(texts).size, 3, 'two reasons share the same text');
+    });
+  }
+  it('EN and ID differ', () => assert.notEqual(blocks[0], blocks[1]));
+});
