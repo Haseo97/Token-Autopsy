@@ -30,6 +30,10 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 
 ![Token Autopsy memo attestation on Solana Explorer](docs/memo-onchain.png)
 
+**Swap from the Blink (Jupiter):** a real swap made from the TRUMP Blink above, after ticking the HIGH-risk confirmation. Jupiter routed 0.001 SOL into TRUMP (`RouteV2` / `SwapV2` on program `JUP6Lk…aV4`) and the wallet received **+0.076708 TRUMP**, with no platform fee added by Token Autopsy. Status *Success · Finalized*. [View the transaction on Solana Explorer](https://explorer.solana.com/tx/5XsFhQyyC57rP1CZtDL9oM2KN3WExskUznKJQpZ8EdteYEnhcbndVhEZFR8tjnPSuaYR7neCu7hE2KBkUK8kihug).
+
+![Jupiter swap from the Token Autopsy Blink on Solana Explorer](docs/swap-onchain.png)
+
 ---
 
 ## Table of contents
