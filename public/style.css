@@ -49,7 +49,7 @@ main{max-width:1150px;margin:auto;padding:0 24px 40px}
 .known[data-tone=good]{background:#0d1f16;border-color:#1f5b3a;color:#c9f3d9}.known[data-tone=warn]{background:#1f1a0d;border-color:#5b4a1f;color:#f3e6c9}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .gaugecard{text-align:center;display:flex;flex-direction:column;justify-content:center}
-.gauge{width:220px;margin:auto}.g-bg,.g-fg{fill:none;stroke-width:16;stroke-linecap:round}.g-bg{stroke:#262238}.g-fg{stroke:var(--acc);stroke-dasharray:251.3;stroke-dashoffset:251.3;transition:stroke-dashoffset 1s,stroke .4s}
+.gauge{width:220px;margin:auto}.g-bg,.g-fg{fill:none;stroke-width:16;stroke-linecap:round}.g-bg{stroke:#262238}.g-fg{stroke:var(--acc);stroke-dasharray:251.3;stroke-dashoffset:251.3;transition:stroke-dashoffset .6s cubic-bezier(.22,.61,.36,1),stroke .3s}
 .gnum{font-size:52px;font-weight:800;margin-top:-58px}.gnum small{font-size:16px;color:var(--mut)}
 .level{font-weight:800;letter-spacing:.1em;margin:6px 0}
 .muted{color:var(--mut)}.small{font-size:12px}
@@ -199,3 +199,25 @@ select.blink-input{font-family:inherit}
 .sp-row .sp-info{margin:6px 0 0}
 .sp-sample{margin-top:5px;color:var(--mut)}
 #spBox > .sp-sample{margin:0 0 12px}
+
+/* ---------------------------------------------------------------- motion (CSS only; triggered by public/motion.js)
+   All under 600 ms, ease-out, no bounce, no loops. Content is in the DOM immediately; motion only decorates it. */
+/* 1. press feedback on finding / report cards (a card that holds the findings list doesn't also scale) */
+#result .card,.factors li,.blink,#shareBox{transition:transform 120ms ease-out}
+#result .card:active:not(:has(.factors)),.factors li:active,.blink:active,#shareBox:active{transform:scale(.98)}
+/* pressing a control inside a card gives the control's own feedback, not a shrinking card */
+#result .card:active:has(a:active,button:active,input:active,select:active,label:active,summary:active),
+.blink:active:has(a:active,button:active,input:active,select:active,label:active),
+#shareBox:active:has(a:active,button:active,input:active){transform:none}
+/* 2. sell/buy bars fill from 0 to their width when the card enters the screen */
+.sp-bar.m-wait{clip-path:inset(0 100% 0 0)}
+.sp-bar.m-wait.m-in{clip-path:inset(0 0 0 0);transition:clip-path 400ms ease-out}
+/* 4. report cards appear one after another: fade + 8px rise, 40 ms apart (index capped at 7) */
+.m-enter{animation:m-rise 240ms ease-out backwards;animation-delay:calc(var(--m-i,0) * 40ms)}
+@keyframes m-rise{from{opacity:0;transform:translateY(8px)}}
+/* (3. the score count-up is in motion.js; the gauge arc uses the .g-fg transition above: 600 ms ease-out) */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .sp-bar.m-wait{clip-path:none}
+  #result .card:active,.factors li:active,.blink:active,#shareBox:active{transform:none}
+}

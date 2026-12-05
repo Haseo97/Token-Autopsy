@@ -231,7 +231,11 @@ async function showDemo(id) {
   finally { if (demo === id) $('loading').classList.add('hidden'); }
 }
 $('demoSwitch').onclick = (e) => { const id = e.target.dataset.demo; if (id && id !== demo) showDemo(id); };
-$('moreBtn').onclick = () => { $('fullReport').classList.remove('hidden'); $('moreWrap').classList.add('hidden'); };
+$('moreBtn').onclick = () => {
+  $('fullReport').classList.remove('hidden'); $('moreWrap').classList.add('hidden');
+  Motion.enter($('fullReport').querySelectorAll('.card'));
+  Motion.revealBars($('spBox'));
+};
 
 // ============================================================ autopsy
 let current = null;
@@ -279,8 +283,10 @@ function render(r) {
   const c = LEVEL_COLOR[r.risk.levelKey];
   const arc = $('gArc');
   arc.style.stroke = c;
+  // gauge + number move together from 0 to the score (600 ms, ease-out); final values are set right away
+  if (!Motion.reduced()) { arc.style.transition = 'none'; arc.style.strokeDashoffset = 251.3; void arc.getBoundingClientRect(); arc.style.transition = ''; }
   arc.style.strokeDashoffset = 251.3 * (1 - r.risk.value / 100);
-  $('score').textContent = r.risk.value;
+  Motion.countUp($('score'), r.risk.value, 600);
   $('level').textContent = r.risk.level;
   $('level').style.color = c;
 
@@ -364,6 +370,9 @@ function render(r) {
     <div>${T('exts')}<b>${o.extensions?.length ? esc(o.extensions.join(', ')) : '—'}</b></div>
     <div>${T('supply')}<b>${(Number(o.supply) / 10 ** o.decimals).toLocaleString('en-US', { maximumFractionDigits: 0 })}</b></div>`
     : `<div class="muted">${T('cantRead')} (${esc(o.error || 'not a mint')}).</div>`;
+  // motion: report cards fade/rise in order (visible ones only), bars fill when seen. Content is already in place.
+  Motion.enter(document.querySelectorAll('#result .card'));
+  Motion.revealBars($('spBox'));
 }
 
 function renderExit(r) {

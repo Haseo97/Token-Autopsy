@@ -114,7 +114,15 @@ function render() {
   $('blink').classList.remove('hidden');
   $('blinkHost').textContent = location.host;
   $('blinkIcon').src = action.icon;
-  $('blinkTitle').textContent = action.title;
+  // title with the risk number counting up from 0 (e.g. "🔴 TRUMP: risk 52/100 (HIGH)"); the text is complete at once
+  const tm = String(action.title || '').match(/^(.*?)(\d+)(\/100.*)$/s);
+  if (tm) {
+    const num = document.createElement('span');
+    num.className = 'num';
+    $('blinkTitle').replaceChildren(document.createTextNode(tm[1]), num, document.createTextNode(tm[3]));
+    $('blinkTitle').setAttribute('aria-label', action.title);
+    Motion.countUp(num, Number(tm[2]), 600);
+  } else $('blinkTitle').textContent = action.title;
   $('blinkDesc').textContent = action.description;
   $('blinkMsg').textContent = action.error?.message || '';
 
@@ -155,6 +163,8 @@ function render() {
     if (b) execute(list[Number(b.dataset.act)], b);
   };
   renderShare();
+  // sections appear in order: header, icon, title, text, buttons, analog note, share card (40 ms apart)
+  Motion.enter(['.blink-src', '#blinkIcon', '#blinkTitle', '#blinkDesc', '#blinkActions', '#blinkAnalog', '#shareBox'].map((q) => document.querySelector(q)));
 }
 
 function renderShare() {

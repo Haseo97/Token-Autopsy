@@ -80,6 +80,7 @@ Most pre-swap checkers stop at a list of red flags (“mint authority: off”, �
 - **Wallet connect** via Wallet Standard (Phantom, Solflare, Backpack, …) with mobile deep links.
 - **Two languages:** English (default) and Indonesian.
 - **Q&A section** and GitHub link on the website.
+- **Light motion, CSS only** (on `/` and `/blink`): cards press to 0.98 for 120 ms, report cards fade and rise 8 px in order (40 ms apart), the risk number counts up with the gauge (600 ms), sell/buy bars fill when their card comes into view (400 ms). Everything is under 600 ms, ease-out, never loops, and is switched off with `prefers-reduced-motion: reduce`; the final values are in the page from the start.
 
 ## How it works
 
@@ -405,6 +406,8 @@ test/
 public/
   index.html, app.js, style.css   frontend (i18n, instant demo, Q&A, Wallet Standard connect)
   demo/                 instant-demo snapshots (trump / bonk × en / id), generated
+  motion.js             count-up, staggered entrance and bar reveal triggers (the motion itself is CSS)
+  sp-layout.js          where the sell-pressure card notes go (shared with the tests)
   blink.html, blink.js            built-in Blink viewer (renders + executes the Action)
   actions.json                    Solana Actions rules
 dev-server.mjs          local server that mimics Vercel routing
