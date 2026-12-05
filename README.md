@@ -42,7 +42,7 @@ Most pre-swap checkers stop at a list of red flags (“mint authority: off”, �
 ## Features
 
 - **Risk score 0–100** with plain-language findings, each tagged with its source (CoinGecko or Solana).
-- **Historical analogs:** the 3 closest cases from a library of 11 real tokens + 2 scam archetypes, with shared traits, key differences, launch venue, a size comparison, and where each case trades today.
+- **Historical analogs:** the 3 closest cases from a library of 26 real Solana tokens (each with sources) + 3 mechanism archetypes, with shared traits, key differences, launch venue, a size comparison, and where each case trades today.
 - **Holder concentration:** top 10 / 11–20 / 21–40 / rest, top-10 holder list, developer holding, LP share, and wallet vs program accounts.
 - **Recent sell pressure:** sell vs buy ratio for the last 1h and 6h, plus whether top holders or the developer wallet are selling, explained in plain language and counted in the risk score.
 - **Exit check (Jupiter):** quotes buying $100 of the token and selling it straight back, e.g. *“Buy $100, sell it right back: you'd get $82”*. Warns when there is no sell route (possible honeypot).
@@ -99,6 +99,7 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 | Down > 90% / > 75% from ATH | +12 / +5 |
 | Transfer hook (Token-2022) | +10 |
 | GT Score < 30 / < 50 | +10 / +4 |
+| One non-LP program address holds > 50% of supply and its owner program is **not** a known locker/vesting program (`lib/lockers.js`) | +10, and the score is raised to at least 25 (**MEDIUM**) |
 | ≥ 40% / ≥ 20% of supply in non-LP program accounts (locker, vesting, other pool) | +8 / +4 |
 | −50% in 24h / +300% in 24h | +8 / +6 |
 | 24h volume < $1k | +6 |
@@ -114,16 +115,38 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 
 Risk levels: **0–24 LOW**, **25–49 MEDIUM**, **50–74 HIGH**, **75–100 CRITICAL**.
 
+**Big program holder rule.** If a single non-LP program account (an off-curve address / PDA, or an account owned by a program) holds more than 50% of supply, the report checks the account's owner program against `lib/lockers.js`: Streamflow, Streamflow Aligned Unlocks, Jupiter Lock (also used by Meteora DBC), Bonfida token-vesting, Magna Airlock V1/V2 and the Solana Foundation Rewards program. Each id comes from the project's official docs or repository (linked in the file) and was confirmed executable on mainnet. A known locker adds a neutral note (“60% of supply locked in Jupiter Lock — still check the unlock schedule”). Anything else gets +10 and a minimum of MEDIUM, because whoever controls that program can move the tokens. When the PDA's controlling program can't be read on-chain (its account is owned by the System Program), the finding says so instead of naming a program.
+
+**Age.** Age is the earlier of the oldest top pool and the first point of CoinGecko's holders chart. The chart is bucketed weekly and starts in October 2024, so it is only used when it is more than 7 days older than the first pool; for older tokens the age is shown as a lower bound (e.g. “2.2 years+”).
+
 ### Historical analog matching
 
-`lib/analogs.js` is a curated library of real Solana tokens and recurring scam patterns. Each entry has an approximate **early-stage feature profile**, an outcome, a mechanism-based reason (no fixed size or venue claims), a lesson, and its real **launch venue**.
+`lib/analogs.js` is a library of **26 real Solana tokens** plus **3 recurring-mechanism archetypes**. It follows two rules:
 
-| Outcome | Cases |
-|---|---|
-| Rug / insider dump | LIBRA, HAWK, MELANIA, *Mint/Freeze authority archetype*, *Bundled launch archetype* |
-| Pump → bleed | TRUMP |
-| Chaotic pump | SLERF |
-| Pump / survived | BONK, WIF, POPCAT, Fartcoin, GOAT, BOME |
+1. **Every narrative fact is sourced.** Each case carries `sources` (URL + exact quote) from official docs, Blockworks token-transparency filings, Bubblemaps, TRM Labs, Decrypt, Cointelegraph, The Block and similar. The EN/ID text only states facts found in those quotes. The web card has an expandable *Sources* list.
+2. **Every number is measured.** Feature profiles are not typed by hand. `node scripts/build-analogs.mjs` fetches them from the CoinGecko API and Solana RPC and writes `lib/analog-profiles.js` with per-field provenance:
+   - CoinGecko on-chain: top-10 % minus LP-labelled holders, holder count, developer %, GT Score, liquidity, liquidity / market cap, first-pool date;
+   - CoinGecko `holders_chart`: holder count at the case's reference date (when inside the chart's range);
+   - CoinGecko `coins/{id}/market_chart/range`: price change in the 24 h before the reference date and in the **30 days after** it;
+   - CoinGecko `coins/markets` and `coins/{id}` categories: ATH drawdown and whether CoinGecko lists the token as a memecoin;
+   - Solana RPC: mint/freeze authority, Token-2022 transfer fee and sell-blocking extensions.
+
+   Each case has a reference moment `asOf`: the sourced event date (a rug, LP pull or unlock), or `snapshot` for survivors. **Age at that moment** comes from the sourced launch date, or from the source's own timing when it is given in minutes or hours (for example QUANT: the dev sold 8 minutes after launch).
+
+| Category | Cases | Outcome |
+|---|---|---|
+| Project tokens with large vesting/treasury that survived | JUP, JTO, KMNO | survived |
+| Unlock-heavy tokens | PYTH, W, TNSR, TRUMP (80% affiliated allocation, 3-year unlock) | faded after its peak |
+| LP pull / one-sided liquidity extraction | LIBRA, MELANIA, NYC | collapsed |
+| Insider / presale concentration | HAWK | collapsed |
+| pump.fun fast rugs (dev dump minutes to a day after launch) | QUANT, JENNER, RKC | collapsed |
+| pump.fun memecoins that survived | Fartcoin, GOAT, PNUT, MOODENG, FWOG, CHILLGUY | survived |
+| Other memecoins that survived | BONK, WIF, POPCAT, BOME | survived |
+| LP burned by mistake | SLERF | volatile |
+| Token-2022 transfer tax | BERN | faded after its peak |
+| Archetypes | Mint/freeze authority active · Bundled launch · Token-2022 sell-blocking controls (permanent delegate, default-frozen accounts, transfer hook) | collapsed |
+
+“Survived” is a data rule, not a price call: still trading with ≥ $500K liquidity and ≥ 50K holders after ≥ 1 year in the CoinGecko snapshot. Most survivors are still more than 90% below their ATH, and every card shows that. The unlock cases are reported as measured: in the 30 days after the cliff PYTH fell, while W, TNSR and TRUMP rose, so the lesson is about the remaining unlock overhang rather than a guaranteed dump. No documented Solana honeypot with a verifiable mint was found, so honeypots are covered by the Token-2022 archetype (sourced from the Token-2022 docs and an arXiv study of Solana rug pulls). Archetype profiles are rule thresholds, not measurements.
 
 The scanned token and every case are turned into a normalised vector with these features and weights:
 
@@ -134,14 +157,17 @@ The scanned token and every case are turned into a normalised vector with these 
 | Absolute liquidity (log) | 2 |
 | Mint authority active | 2 |
 | Freeze authority active | 2 |
-| Age (log) | 1.5 |
+| Age at the reference moment (log, up to 5 years) | 3 |
 | Holder count (log) | 1.5 |
 | Developer holding | 1.5 |
 | Launch venue: bonding-curve launchpad vs direct DEX pool | 1.5 |
+| Memecoin vs project token (CoinGecko categories; unknown = 0.5) | 1.5 |
+| Token-2022 transfer tax (only when either side has one) | 2 |
+| Token-2022 sell-blocking controls (only when either side has them) | 2 |
 | GT Score | 1 |
 | 24h momentum (log) | 0.7 |
 
-Similarity is `1 − 1.5 × weighted Euclidean distance`, then multiplied by a **concentration penalty**. Holder concentration is the most decisive trait, so when the scanned token's top 10 (excl. LP) is much *higher* than the case's, the similarity drops sharply. A gap under 15 points has no effect; 20 points gives ×0.83, 30 gives ×0.67, 40 gives ×0.5, and ≥ 49 points gives ×0.35. A token that is *less* concentrated than the case is not penalised. The result is shown as a percentage. The top 3 matches are returned. Each match lists **shared traits** and **key differences** (for example “far less liquidity: $650 vs ~$10M” or a different launch venue), so users can see why it matched. If the scanned token is itself in the library, the report says so and excludes it from its own matches.
+Similarity is `1 − 1.5 × weighted Euclidean distance`, then multiplied by an **age penalty** and a **concentration penalty**. Age penalty: when the scanned token has already lived much longer than the case's age at its defining event, similarity drops hard, so a token that has survived for months is not matched with a rug that happened within hours. The gap is measured in log10 days: within 0.5 (about 3×) there is no effect; beyond that, similarity is multiplied down to ×0.3 (for example a 15-month-old token against a rug at 2 days old: ×0.3; a 30-day-old token against a 5-hour rug: ×0.59). A token younger than the case gets half the penalty. Holder concentration is the most decisive trait, so when the scanned token's top 10 (excl. LP) is much *higher* than the case's, the similarity drops sharply. A gap under 15 points has no effect; 20 points gives ×0.83, 30 gives ×0.67, 40 gives ×0.5, and ≥ 49 points gives ×0.35. A token that is *less* concentrated than the case is not penalised. The result is shown as a percentage. The top 3 matches are returned. Each match lists **shared traits** and **key differences** (for example “far less liquidity: $650 vs ~$10M” or a different launch venue), so users can see why it matched. If the scanned token is itself in the library, the report says so and excludes it from its own matches.
 
 **Neutral wording.** Analogs are described as patterns, not signals. Outcomes use plain words (*survived*, *collapsed*, *faded after its peak*, *volatile* / *bertahan*, *runtuh*, *memudar setelah puncak*, *bergejolak*), never PUMPED / RUGGED. The summary sentence reads *“Closest historical pattern: TRUMP (2025-01, faded after its peak) — 59% similar. In common: …”*. When the top match differs by 20+ points of concentration, the summary states that difference instead of the case's reasons, which would contradict the token. Below 40% it says there is no close pattern. In the Blink, the analog is left out of the icon and description and shown **below the swap buttons** with the note *“Historical pattern, not a buy or sell signal.”* The live data behind each card (launch venue, size comparison, “where are they now”) comes from CoinGecko and is described in the next section.
 
@@ -161,6 +187,9 @@ CoinGecko is the core data source. Every market, holder, pool and score number i
 | `GET /onchain/networks/solana/pools/{pool}/trades?token={address}` | the last 300 trades (past 24h) of the most liquid pool; `token=` makes buy/sell relative to the scanned token. Used for USD sell/buy volume and to see which wallets sold. |
 | `GET /onchain/networks/solana/tokens/multi/{addresses}` | live data for all analog tokens in a single call |
 | `GET /coins/markets?ids=…` | ATH, ATH date, % from ATH and circulating supply, for the scanned token and every analog |
+| `GET /onchain/networks/solana/tokens/{address}/holders_chart?days=max` | holder history: first-seen date for the token's age, and holder count at each analog's event date |
+| `GET /coins/{id}` (categories only) | memecoin vs project token, used in analog matching |
+| `GET /coins/{id}/market_chart/range` | build script only: market cap and price around each analog's event date (24 h before, 30 days after) |
 
 ### What each part of the report gets from CoinGecko
 
@@ -324,7 +353,11 @@ lib/
   solana.js             RPC reads, holder classification, Memo tx builder
   b58.js                base58 + ed25519 on-curve check (no deps)
   autopsy.js            feature extraction, risk score, analog matching, narrative (EN/ID)
-  analogs.js            historical case library (EN/ID)
+  analogs.js            historical case library: sources, EN/ID narrative, outcome basis
+  analog-profiles.js    GENERATED feature profiles (CoinGecko API + Solana RPC) — do not edit
+  lockers.js            known locker / vesting program ids with official sources
+scripts/
+  build-analogs.mjs     regenerates lib/analog-profiles.js from real data
   cache.js              in-memory TTL cache
   http.js               response helpers, Action CORS headers
 public/
@@ -384,7 +417,7 @@ No build step is needed. Vercel serves `public/` as static files and every file 
 
 ## Limitations
 
-- **Analog profiles are approximations.** They reflect early-stage conditions reported publicly, not exact on-chain snapshots. They describe a pattern, not a prediction.
+- **Analog profiles mix two moments.** Age, holders at the event and price reactions are measured at each case's reference date, but top-10 concentration, liquidity and authorities can only be read *now* (CoinGecko and RPC have no historical snapshot of those), so for old rugs they describe the token's state today. Regenerate with `node scripts/build-analogs.mjs`. Analogs describe a pattern, not a prediction.
 - **CoinGecko plan.** `top_holders` may be unavailable on a Demo key. The app then skips the top-holder list and the wallet/program classification, and keeps working with the holder distribution from `info`.
 - **Concentration.** Only holders that CoinGecko labels as LP are excluded from concentration. Other program accounts (lockers, vesting, unlabelled pools) still count but are flagged separately.
 - **Launch venue detection** relies on the mint suffix and the pools CoinGecko currently lists. A token that launched on a launchpad without a vanity suffix and later migrated away (for example from Meteora DBC) may show up as a direct DEX pool.

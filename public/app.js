@@ -21,7 +21,7 @@ const I18N = {
     connected: 'Wallet connected', rejected: 'Request was rejected in the wallet.', serverErr: 'Server error. Please try again in a moment.', invalid: 'Invalid Solana mint address.', notFound: 'Token not found on CoinGecko (GeckoTerminal) for Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
-    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue',
+    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources',
     exTitle: '🚪 Exit check (Jupiter)', exLine: 'Buy ${a}, sell it right back → you get', exLoss: 'lost on the round trip',
     exNoSell: '⛔ Jupiter found a route to buy but NO route to sell. This token may be impossible to sell.',
     exNoBuy: 'Jupiter found no route to buy this token, so the exit check could not run.',
@@ -55,7 +55,7 @@ const I18N = {
     connected: 'Wallet terhubung', rejected: 'Permintaan ditolak di wallet.', serverErr: 'Server error. Coba lagi sebentar.', invalid: 'Alamat mint Solana tidak valid.', notFound: 'Token tidak ditemukan di CoinGecko (GeckoTerminal) untuk Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
-    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch',
+    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber',
     exTitle: '🚪 Cek bisa-keluar (Jupiter)', exLine: 'Beli ${a}, dijual lagi dapat', exLoss: 'hilang saat beli lalu jual',
     exNoSell: '⛔ Jupiter menemukan rute beli tapi TIDAK ADA rute jual. Token ini mungkin tidak bisa dijual.',
     exNoBuy: 'Jupiter tidak menemukan rute untuk membeli token ini, jadi cek bisa-keluar tidak bisa dilakukan.',
@@ -202,11 +202,13 @@ function render(r) {
       <h4>${a.archetype ? '🧩 ' + esc(a.name) : `${esc(a.symbol)} <span class="muted small">· ${esc(a.date)}</span>`}</h4>
       <b style="font-size:13px">${esc(a.headline)}</b>
       <p>${esc(a.reason)}</p>
+      ${a.dataNote ? `<div class="scale">📊 ${esc(a.dataNote)}</div>` : ''}
       ${a.traits.same.length ? `<div class="small muted">${T('same')}</div><ul>${a.traits.same.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       ${a.traits.diff.length ? `<div class="small muted">${T('diff')}</div><ul>${a.traits.diff.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       <div class="lesson">💡 ${esc(a.lesson)}</div>
       ${a.launchLabel && a.launch !== 'any' ? `<div class="scale">🚀 ${T('launchLine')}: ${esc(a.symbol)} — ${esc(a.launchLabel)} · ${T('thisToken')} — ${esc(r.launch?.label || '?')}</div>` : ''}
       ${a.scale ? `<div class="scale">📏 ${esc(a.scale.text)}</div>` : ''}
+      ${a.sources?.length ? `<details class="sources small"><summary>${T('srcList')} (${a.sources.length})</summary><ul>${a.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(new URL(s.url).hostname.replace(/^www\./, ''))}</a> — <i>“${esc(s.quote)}”</i></li>`).join('')}</ul></details>` : ''}
       ${nowTxt ? `<div class="now">${nowTxt}${a.address ? ` · <a href="https://www.geckoterminal.com/solana/tokens/${a.address}" target="_blank">${T('chart')}</a>` : ''}</div>` : ''}
     </div>`;
   }).join('');

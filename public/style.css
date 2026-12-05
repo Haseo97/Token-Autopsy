@@ -142,3 +142,8 @@ p.exit-bad{padding:12px 14px;border-radius:12px;border:1px solid #5b1f2a;color:#
 select.blink-input{font-family:inherit}
 
 .blink-analog{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;display:flex;flex-direction:column;gap:4px}
+
+.sources { margin-top: 8px; }
+.sources summary { cursor: pointer; color: var(--muted, #94a3b8); }
+.sources ul { margin: 6px 0 0; padding-left: 18px; }
+.sources li { margin: 4px 0; line-height: 1.4; }
