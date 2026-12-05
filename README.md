@@ -22,6 +22,14 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 
 ![How Token Autopsy works: data sources and comparison](docs/how-it-works.png)
 
+**Blink (Solana Action):** the TRUMP autopsy as a Blink: risk score in the icon, top findings, exit check, *Record autopsy on-chain (Memo)*, Jupiter swap buttons behind a HIGH-risk confirmation, and the historical analog below the buttons with *“Historical pattern, not a buy or sell signal.”*
+
+![Token Autopsy Blink for TRUMP](docs/blink-trump.png)
+
+**On-chain attestation (Memo):** a real autopsy recorded on Solana mainnet from a user's wallet via *Record autopsy on-chain*. The Memo program stores `TokenAutopsy v1 | TRUMP 6p6x…GiPN | risk 52/100 HIGH | analog MELANIA:59% | data: CoinGecko API | 2026-12-05T09:18Z`. [View the transaction on Solana Explorer](https://explorer.solana.com/tx/5WwcXsCVnfUsyWM5ALRiRVjRYEBVHbBd1xLv9KkPK9EmPATw7ixR2k2YhnhuY19iUxm3t23oA85aE3PiZz1c7h1G).
+
+![Token Autopsy memo attestation on Solana Explorer](docs/memo-onchain.png)
+
 ---
 
 ## Table of contents
