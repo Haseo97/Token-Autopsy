@@ -5,7 +5,9 @@
   "description": "Instant Token Autopsy + Historical Analog for Solana tokens. Data by CoinGecko API.",
   "type": "module",
   "scripts": {
-    "dev": "node dev-server.mjs"
+    "dev": "node dev-server.mjs",
+    "test": "node --test test/score.test.mjs",
+    "fixtures": "node scripts/build-fixtures.mjs"
   },
   "engines": {
     "node": ">=18"

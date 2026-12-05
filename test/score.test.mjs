@@ -1,0 +1,232 @@
+// Offline consistency tests for the risk score. Run: npm test
+//
+// Every fixture in test/fixtures/ is a frozen set of raw API responses (CoinGecko, Solana RPC, Jupiter)
+// recorded by scripts/build-fixtures.mjs. The real scoring code runs on them with fetch replayed from the
+// fixture and Date.now() frozen at the snapshot time — no network, no API key.
+//
+// The tests check general rules, never exact numbers, so they keep holding when fixtures are refreshed.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startReplay, freezeNow, blinkGet } from './support/replay.mjs';
+
+// Offline: placeholders only so the clients don't refuse to run. Nothing leaves the process.
+process.env.COINGECKO_API_KEY ||= 'offline-replay';
+process.env.JUPITER_API_KEY ||= 'offline-replay'; // also shortens the Jupiter client's throttle to 300 ms
+
+const { autopsy, collect, features, score, applyFloors } = await import('../lib/autopsy.js');
+const { clearCache } = await import('../lib/cache.js');
+const { swapPolicy } = await import('../lib/swappolicy.js');
+const { MAX_RATIO } = await import('../lib/sellpressure.js');
+const { default: blinkHandler } = await import('../api/actions/autopsy.js');
+
+const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+const files = fs.existsSync(DIR) ? fs.readdirSync(DIR).filter((f) => f.endsWith('.json')).sort() : [];
+if (!files.length) throw new Error('No fixtures in test/fixtures. Build them with: node scripts/build-fixtures.mjs');
+
+const LEVEL = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 };
+const atLeast = (r, lvl) => LEVEL[r.risk.levelKey] >= LEVEL[lvl];
+const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+
+// ------------------------------------------------------------------ run every fixture once (EN + ID + Blink)
+const cases = [];
+for (const file of files) {
+  const fx = JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8'));
+  clearCache();
+  const unfreeze = freezeNow(fx.snapshotAtMs);
+  const rp = startReplay(fx);
+  const c = { name: `${fx.label} (${fx.address.slice(0, 6)}…, ${fx.origin}, ${fx.snapshotAt.slice(0, 16)}Z)`, fx, misses: rp.misses };
+  try {
+    c.en = await autopsy(fx.address, 'en');
+    c.id = await autopsy(fx.address, 'id');
+    c.blinkEn = (await blinkGet(blinkHandler, fx.address, 'en')).json;
+    c.blinkId = (await blinkGet(blinkHandler, fx.address, 'id')).json;
+    // Counterfactual inputs for rule 5: the same features (from the cached replay) with one flag switched on.
+    const F = features(await collect(fx.address));
+    F.exit = c.en.exit;
+    const rescore = (G) => applyFloors(score(G, c.en.onchain, 'en'), G, c.en.analogs, 'en');
+    c.cf = {
+      honeypot: rescore({ ...F, honeypot: 'yes' }),
+      no_sell_route: rescore({ ...F, exit: { ...(F.exit || { amountUsd: 100 }), status: 'no_sell_route' } }),
+    };
+  } catch (e) {
+    c.error = e;
+  } finally {
+    rp.restore();
+    unfreeze();
+  }
+  cases.push(c);
+}
+const ok = cases.filter((c) => !c.error);
+
+/** One `it` per matching token; a visible skip when no fixture matches the rule's condition. */
+function eachMatching(cond, fn, what) {
+  const hits = ok.filter(cond);
+  if (!hits.length) it(`no fixture matches (${what})`, { skip: 'condition not present in the current snapshot' }, () => {});
+  for (const c of hits) it(c.name, () => fn(c));
+}
+const visibleText = (c) => [
+  c.en.summary, c.id.summary,
+  ...c.en.risk.factors.flatMap((f) => [f.title, f.human]), ...c.id.risk.factors.flatMap((f) => [f.title, f.human]),
+  JSON.stringify(c.blinkEn), JSON.stringify(c.blinkId),
+].join('\n');
+const hasSwap = (blink) => (blink?.links?.actions || []).some((a) => /\/api\/actions\/swap/.test(a.href || ''));
+
+// ------------------------------------------------------------------ fixtures replay faithfully
+describe('fixtures replay offline', () => {
+  for (const c of cases) {
+    it(c.name, () => {
+      assert.ifError(c.error);
+      assert.deepEqual(c.misses, [], 'the code made requests that are not in the fixture (re-run scripts/build-fixtures.mjs)');
+    });
+  }
+});
+
+// ------------------------------------------------------------------ 1. young pump floor
+describe('pool < 24 h old and price up > 300% in 24 h → at least MEDIUM', () => {
+  eachMatching((c) => c.en.metrics.ageDays !== null && c.en.metrics.ageDays < 1 && c.en.metrics.change24h > 300,
+    (c) => assert.ok(atLeast(c.en, 'MEDIUM'), `got ${c.en.risk.value} ${c.en.risk.levelKey} (age ${c.en.metrics.ageText}, ${c.en.metrics.change24h.toFixed(0)}% 24h)`),
+    'young + >300%');
+});
+
+// ------------------------------------------------------------------ 2. crash floor
+describe('price down > 40% in 24 h and liquidity < $100K → at least MEDIUM', () => {
+  eachMatching((c) => c.en.metrics.change24h !== null && c.en.metrics.change24h < -40 && c.en.metrics.liquidityUsd !== null && c.en.metrics.liquidityUsd < 100_000,
+    (c) => assert.ok(atLeast(c.en, 'MEDIUM'), `got ${c.en.risk.value} ${c.en.risk.levelKey} (${c.en.metrics.change24h.toFixed(0)}% 24h, liquidity $${Math.round(c.en.metrics.liquidityUsd)})`),
+    '-40% + thin liquidity');
+});
+
+// ------------------------------------------------------------------ 3. RUG/DUMP analog #1
+describe('analog #1 is RUG / DUMP → never LOW without a caution', () => {
+  eachMatching((c) => c.en.analogs[0]?.outcome === 'rug',
+    (c) => {
+      if (c.en.risk.levelKey !== 'LOW') return;
+      for (const [lang, r, b] of [['en', c.en, c.blinkEn], ['id', c.id, c.blinkId]]) {
+        assert.match(r.summary, /⚠️/, `${lang}: LOW with RUG/DUMP analog ${r.analogs[0].symbol || r.analogs[0].name} but no caution in the summary`);
+        assert.match(b.description, /⚠️/, `${lang}: caution missing from the Blink description`);
+      }
+    },
+    'RUG/DUMP top analog');
+});
+
+// ------------------------------------------------------------------ 4. official issuers
+describe('official-issuer tokens → LOW, no "honeypot", no sell pressure, no analogs', () => {
+  eachMatching((c) => c.en.issuer,
+    (c) => {
+      assert.equal(c.en.risk.levelKey, 'LOW', `got ${c.en.risk.value} ${c.en.risk.levelKey}`);
+      assert.doesNotMatch(visibleText(c), /honeypot/i);
+      assert.ok(!c.en.sellPressure || c.en.sellPressure.skipped, 'sell pressure was computed');
+      assert.equal(c.en.risk.factors.filter((f) => /sell|selling/i.test(f.title)).length, 0, 'a sell-pressure finding is present');
+      assert.equal(c.en.analogs.length, 0, 'analogs are shown');
+    },
+    'official issuer');
+});
+
+// ------------------------------------------------------------------ 5. honeypot / no sell route
+const unsellable = (r) => r.gt?.honeypot === 'yes' || r.exit?.status === 'no_sell_route';
+describe('honeypot or no sell route → at least HIGH and swap hidden', () => {
+  eachMatching((c) => unsellable(c.en),
+    (c) => {
+      assert.ok(atLeast(c.en, 'HIGH'), `got ${c.en.risk.value} ${c.en.risk.levelKey} (honeypot=${c.en.gt?.honeypot}, exit=${c.en.exit?.status})`);
+      assert.equal(swapPolicy(c.en).allowed, false);
+      assert.ok(!hasSwap(c.blinkEn) && !hasSwap(c.blinkId), 'the Blink still offers a swap');
+    },
+    'honeypot / no sell route in snapshot');
+});
+// The snapshot rarely contains a real honeypot, so the same rule is also checked on every fixture with the
+// condition switched on (the fixture itself is untouched; only the in-memory result is varied).
+describe('counterfactual: same tokens flagged as honeypot / without a sell route → at least HIGH and swap hidden', () => {
+  for (const c of ok) {
+    it(c.name, () => {
+      for (const variant of ['honeypot', 'no_sell_route']) {
+        const r = structuredClone(c.en);
+        if (variant === 'honeypot') r.gt = { ...r.gt, honeypot: 'yes' };
+        else r.exit = { ...(r.exit || {}), status: 'no_sell_route' };
+        // official issuers: the honeypot flag is an issuer note (rule 4), so it doesn't hide the swap
+        if (variant === 'honeypot' && c.en.issuer) assert.equal(swapPolicy(r).allowed, true, 'issuer: swap hidden by the honeypot flag');
+        else assert.equal(swapPolicy(r).allowed, false, `${variant}: swap allowed`);
+      }
+      if (c.en.issuer) {
+        // official issuers: the honeypot flag becomes an issuer note, never a score or the word "honeypot" (rule 4)
+        const S = c.cf.honeypot;
+        assert.equal(S.levelKey, 'LOW', `issuer + honeypot flag: ${S.value} ${S.levelKey}`);
+        assert.doesNotMatch(S.factors.map((f) => `${f.title} ${f.human}`).join(' '), /honeypot/i);
+        return;
+      }
+      for (const [variant, S] of Object.entries(c.cf)) {
+        assert.ok(LEVEL[S.levelKey] >= LEVEL.HIGH, `${variant}: score ${S.value} ${S.levelKey} (should be at least HIGH)`);
+      }
+    });
+  }
+});
+
+// ------------------------------------------------------------------ 6. sell-pressure ratio sanity
+describe('sell-pressure ratio ≤ 10× and never divided by zero', () => {
+  eachMatching((c) => c.en.sellPressure && !c.en.sellPressure.skipped,
+    (c) => {
+      for (const h of ['h1', 'h6']) {
+        const w = c.en.sellPressure[h];
+        if (!w || w.ratio === null) continue;
+        assert.ok(Number.isFinite(w.ratio) && w.ratio >= 0 && w.ratio <= MAX_RATIO, `${h}: ratio ${w.ratio}`);
+        if (w.ratioBy === 'usd') assert.ok(w.buyUsd > 0 && w.sellUsd > 0, `${h}: USD ratio with a $0 side (${w.sellUsd} / ${w.buyUsd})`);
+        if (w.ratioBy === 'count') assert.ok(w.buys > 0, `${h}: count ratio with 0 buys (${w.sells} sells / ${w.buys} buys)`);
+      }
+      for (const f of [...c.en.risk.factors, ...c.id.risk.factors]) {
+        for (const m of f.human.matchAll(/(?<![>\d.])(\d+(?:\.\d+)?)×/g)) assert.ok(Number(m[1]) <= MAX_RATIO, `finding shows ${m[0]}: "${f.title}"`);
+      }
+    },
+    'sell pressure computed');
+});
+
+// ------------------------------------------------------------------ 7. program label
+describe('program label matches the owner of the mint account', () => {
+  eachMatching((c) => c.en.onchain?.isMint,
+    (c) => {
+      const acc = c.fx.requests.find((q) => q.key.startsWith(`solana-rpc getAccountInfo ["${c.fx.address}"`));
+      const owner = acc?.body?.result?.value?.owner;
+      assert.ok(owner, 'mint account not in the fixture');
+      const expected = owner === TOKEN_2022 ? 'Token-2022' : owner === TOKEN_PROGRAM ? 'SPL Token' : owner;
+      assert.equal(c.en.onchain.program, expected);
+    },
+    'mint readable');
+});
+
+// ------------------------------------------------------------------ 8. EN + ID
+describe('every finding is available in EN and ID', () => {
+  for (const c of ok) {
+    it(c.name, () => {
+      const en = c.en.risk.factors;
+      const id = c.id.risk.factors;
+      assert.equal(id.length, en.length, 'EN and ID have a different number of findings');
+      en.forEach((f, i) => {
+        const g = id[i];
+        assert.equal(g.points, f.points, `finding #${i + 1} has different points in EN/ID`);
+        for (const [k, v] of [['EN title', f.title], ['EN text', f.human], ['ID title', g.title], ['ID text', g.human]]) {
+          assert.ok(typeof v === 'string' && v.trim().length > 0, `${k} of finding #${i + 1} is empty`);
+        }
+        // Identical EN/ID text means one language is missing (names and numbers alone are fine).
+        const words = (s) => (s.match(/[A-Za-z]{4,}/g) || []).length;
+        if (words(f.human) >= 4) assert.notEqual(g.human, f.human, `finding "${f.title}" has no Indonesian text`);
+      });
+      assert.notEqual(c.id.summary, c.en.summary, 'the summary is not translated');
+    });
+  }
+});
+
+// ------------------------------------------------------------------ floors are applied consistently
+describe('floors never lower a score', () => {
+  for (const c of ok) {
+    it(c.name, () => {
+      const sum = (re) => c.en.risk.factors.filter((f) => re.test(f.title)).reduce((s, f) => s + f.points, 0);
+      const medium = sum(/extreme pump|collapsed|Crashing price/);
+      const high = sum(/score at least HIGH/);
+      assert.ok(medium >= 0 && high >= 0, 'a floor has negative points');
+      if (high > 0) assert.equal(c.en.risk.value, 50, 'the HIGH floor lifted the score to something other than 50');
+      else if (medium > 0) assert.equal(c.en.risk.value, 25, 'a MEDIUM floor lifted the score to something other than 25');
+    });
+  }
+});
+

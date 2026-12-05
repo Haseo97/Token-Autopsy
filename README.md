@@ -49,6 +49,7 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 - [Languages](#languages)
 - [Project structure](#project-structure)
 - [Getting started (local)](#getting-started-local)
+- [Tests](#tests)
 - [Environment variables](#environment-variables)
 - [Deploying to Vercel (free tier)](#deploying-to-vercel-free-tier)
 - [Limitations](#limitations)
@@ -126,6 +127,7 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 | Pool younger than 24 h **and** price up > 300% in 24 h | score raised to at least 25 (**MEDIUM**) |
 | The 3 closest historical analogs are all RUG / DUMP cases | score raised to at least 25 (**MEDIUM**) |
 | Price down > 40% in 24 h **and** liquidity < $100K | score raised to at least 25 (**MEDIUM**) |
+| Honeypot flag from CoinGecko, **or** Jupiter finds a buy route but no sell route (pump.fun bonding curve included) | score raised to at least 50 (**HIGH**), swap hidden |
 | One non-LP program address holds > 50% of supply and its owner program is **not** a known locker/vesting program (`lib/lockers.js`) | +10, and the score is raised to at least 25 (**MEDIUM**) |
 | ≥ 40% / ≥ 20% of supply in non-LP program accounts (locker, vesting, other pool) | +8 / +4 |
 | −50% in 24h / +300% in 24h | +8 / +6 |
@@ -143,6 +145,8 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 Risk levels: **0–24 LOW**, **25–49 MEDIUM**, **50–74 HIGH**, **75–100 CRITICAL**.
 
 **Big program holder rule.** If a single non-LP program account (an off-curve address / PDA, or an account owned by a program) holds more than 50% of supply, the report checks the account's owner program against `lib/lockers.js`: Streamflow, Streamflow Aligned Unlocks, Jupiter Lock (also used by Meteora DBC), Bonfida token-vesting, Magna Airlock V1/V2 and the Solana Foundation Rewards program. Each id comes from the project's official docs or repository (linked in the file) and was confirmed executable on mainnet. A known locker adds a neutral note (“60% of supply locked in Jupiter Lock — still check the unlock schedule”). Anything else gets +10 and a minimum of MEDIUM, because whoever controls that program can move the tokens. When the PDA's controlling program can't be read on-chain (its account is owned by the System Program), the finding says so instead of naming a program.
+
+**Unsellable tokens are at least HIGH.** A honeypot flag or a missing sell route adds its own finding (+40 / +35 / +20 on the pump.fun curve), but additive points can't guarantee a level: a token with a good GT Score and a long history could stay MEDIUM. So after scoring, an unsellable token is lifted to exactly 50 with a visible finding (*“Can't be sold: score at least HIGH”* / *“No sell route: score at least HIGH”*), and the Blink hides the swap. This also applies to tokens still on the pump.fun bonding curve, because the Blink's swap goes through Jupiter. For official issuers the GeckoTerminal sellability flag is listed in the issuer note instead (0 points, no swap block).
 
 **Floors after analog matching.** Three patterns can't end in LOW: a pool younger than 24 hours whose price is up more than 300% in 24 hours, a token whose three closest analogs are all RUG / DUMP cases, and a token down more than 40% in 24 hours with under $100K of liquidity (QI at −51% with thin liquidity moves from LOW 11 to MEDIUM 25). Each adds a visible finding whose points lift the score to exactly 25, so the list of findings still explains the number. Example: P=NIS at 12 hours old and +3,900% in 24 h moves from LOW 20 to MEDIUM 25 when its score alone would be low. If the score still ends LOW while the #1 analog is a RUG / DUMP case, the summary opens with a ⚠️ caution line that names that case.
 
@@ -387,9 +391,15 @@ lib/
   analogs.js            historical case library: sources, EN/ID narrative, outcome basis
   analog-profiles.js    GENERATED feature profiles (CoinGecko API + Solana RPC) — do not edit
   lockers.js            known locker / vesting program ids with official sources
+  issuers.js            official stablecoin issuers (USDC, EURC, USDT, PYUSD, USDG) with sources
 scripts/
   build-analogs.mjs     regenerates lib/analog-profiles.js from real data
   build-demo.mjs        regenerates the instant-demo snapshots in public/demo/
+  build-fixtures.mjs    records offline test fixtures (raw CoinGecko / Solana RPC / Jupiter responses)
+test/
+  score.test.mjs        risk-score consistency rules (node:test, offline)
+  support/replay.mjs    fetch record/replay, frozen clock, in-process Blink call
+  fixtures/             GENERATED API snapshots, one JSON per token — do not edit
   cache.js              in-memory TTL cache
   http.js               response helpers, Action CORS headers
 public/
@@ -422,6 +432,41 @@ Example addresses to try:
 | HAWK (rug) | `HAWKThXRcNL9ZGZKqgUXLm4W8tnRZ7U6MVdEepSutj34` |
 | BONK | `DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263` |
 | WIF | `EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm` |
+
+## Tests
+
+The risk score is guarded by offline tests built on Node's own test runner (`node:test`); there are no test dependencies.
+
+```bash
+npm test
+```
+
+**How it works.** Each file in `test/fixtures/` is a snapshot of one token: every raw API response the real pipeline needed (CoinGecko, Solana RPC, Jupiter), plus the snapshot date (`snapshotAt`). During the test, `fetch` is answered from the fixture and `Date.now()` is frozen at the snapshot time, so the actual code in `lib/` and the Blink handler run exactly as in production, with no network access and no API key. The set covers fixed tokens (CARDS, BB84, P=NIS, QI, STONK, PYUSD, USDC, BONK, JUP) plus about 20 random tokens from CoinGecko's `trending_pools` and `new_pools`.
+
+The tests check general rules, not exact numbers:
+
+| Rule | Checked on |
+|---|---|
+| Pool < 24 h old and price up > 300% in 24 h → at least MEDIUM | fixtures that match |
+| Price down > 40% in 24 h and liquidity < $100K → at least MEDIUM | fixtures that match |
+| Analog #1 is RUG / DUMP → never LOW without a ⚠️ caution (report and Blink, EN + ID) | fixtures that match |
+| Official issuer → LOW, no “honeypot” anywhere, no sell pressure, no analogs | USDC, PYUSD, … |
+| Honeypot or no sell route → at least HIGH and no swap in the Blink (official issuers: honeypot flag stays an issuer note, LOW) | fixtures that match + every fixture re-scored with the flag switched on in memory |
+| Sell/buy ratio ≤ 10×, never from a zero side | every fixture with sell pressure |
+| Program label matches the owner of the mint account | every fixture |
+| Every finding exists in EN and ID | every fixture |
+
+A rule with no matching fixture shows up as *skipped*, never as passed. The suite also fails if the code makes a request that isn't in the fixture.
+
+**Refreshing the fixtures.** Fixtures are generated, never edited by hand. To record a new snapshot (this replaces all of them):
+
+```bash
+set -a && . ./.env.local && set +a     # needs COINGECKO_API_KEY; JUPITER_API_KEY and SOLANA_RPC_URL optional
+npm run fixtures                       # = node scripts/build-fixtures.mjs [--random 20] [--seed 42]
+npm test
+```
+
+API keys travel only in request headers and are never written; the builder refuses to save a file that looks like it contains a key.
 
 ## Environment variables
 
