@@ -151,7 +151,7 @@ async function profile(c, snapshotAt) {
     f, provenance: prov,
     categories,
     market: { coinId, ath, athDate, fromAthPct, priceNow, mcapNow, mcapAtEvent: mcapAt, change30dAfterEvent: change30dAfter },
-    onchain: { program: mintAcc?.owner === 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PQnZrW9QZ6tLB4u' ? 'Token-2022' : mintAcc ? 'SPL Token' : null, extensions: exts,
+    onchain: { program: mintAcc?.owner === 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb' ? 'Token-2022' : mintAcc ? 'SPL Token' : null, extensions: exts,
       transferFeeBps: transferFee ? Number(transferFee.state?.newerTransferFee?.transferFeeBasisPoints ?? 0) : null },
     dexes: [...new Set(pools.map((p) => p.relationships?.dex?.data?.id).filter(Boolean))],
     name: info.name || tok.name || null, symbol: info.symbol || tok.symbol || null,

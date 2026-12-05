@@ -32,7 +32,7 @@ const I18N = {
     connected: 'Wallet connected', rejected: 'Request was rejected in the wallet.', serverErr: 'Server error. Please try again in a moment.', invalid: 'Invalid Solana mint address.', notFound: 'Token not found on CoinGecko (GeckoTerminal) for Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
-    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources',
+    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources', issuerRow: 'Official issuer', issuerCtrl: 'controlled by the official issuer', spSkipStable: 'Not applied: this is an official stablecoin, so buy/sell flow says nothing about rug risk.',
     exTitle: '🚪 Exit check (Jupiter)', exLine: 'Buy ${a}, sell it right back → you get', exLoss: 'lost on the round trip',
     exNoSell: '⛔ Jupiter found a route to buy but NO route to sell. This token may be impossible to sell.',
     exNoBuy: 'Jupiter found no route to buy this token, so the exit check could not run.',
@@ -77,7 +77,7 @@ const I18N = {
     connected: 'Wallet terhubung', rejected: 'Permintaan ditolak di wallet.', serverErr: 'Server error. Coba lagi sebentar.', invalid: 'Alamat mint Solana tidak valid.', notFound: 'Token tidak ditemukan di CoinGecko (GeckoTerminal) untuk Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
-    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber',
+    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber', issuerRow: 'Penerbit resmi', issuerCtrl: 'dikendalikan penerbit resmi', spSkipStable: 'Tidak dihitung: ini stablecoin resmi, jadi arus beli/jual tidak menunjukkan risiko rug.',
     exTitle: '🚪 Cek bisa-keluar (Jupiter)', exLine: 'Beli ${a}, dijual lagi dapat', exLoss: 'hilang saat beli lalu jual',
     exNoSell: '⛔ Jupiter menemukan rute beli tapi TIDAK ADA rute jual. Token ini mungkin tidak bisa dijual.',
     exNoBuy: 'Jupiter tidak menemukan rute untuk membeli token ini, jadi cek bisa-keluar tidak bisa dilakukan.',
@@ -343,15 +343,16 @@ function render(r) {
   const g = r.gt;
   $('gtBox').innerHTML = `<div class="gtbig">${g.score !== null ? g.score.toFixed(1) : 'n/a'}<span class="muted small"> /100 ${g.verified ? T('verified') : ''}</span></div>
     ${Object.entries(g.details || {}).map(([k, v]) => `<div class="gtrow"><span>${k}</span><div class="bar"><i style="width:${v}%"></i></div><span>${Math.round(v)}</span></div>`).join('')}
-    <div class="muted small">${T('honeypot')}: ${esc(g.honeypot)}</div>`;
+    ${r.issuer ? '' : `<div class="muted small">${T('honeypot')}: ${esc(g.honeypot)}</div>`}`;
 
   const o = r.onchain || {};
   $('onchainBox').innerHTML = o.isMint ? `
     <div>${T('launchVenue')}<b>${esc(r.launch?.label || '—')}</b></div>
-    <div>${T('program')}<b>${o.program}</b></div>
+    ${r.issuer ? `<div>${T('issuerRow')}<b style="color:#8ec5ff">${esc(r.issuer.issuer)} · <a href="${esc(r.issuer.source)}" target="_blank" rel="noopener">${esc(r.issuer.symbol)}</a></b></div>` : ''}
+    <div>${T('program')}<b>${esc(o.program)}</b></div>
     <div>${T('slot')}<b>${o.slot?.toLocaleString('en-US') ?? '-'}</b></div>
-    <div>${T('mintAuth')}<b style="color:${o.mintAuthority ? '#ff8a9b' : '#6ee7a0'}">${o.mintAuthority ? short(o.mintAuthority) : 'none ✓'}</b></div>
-    <div>${T('freezeAuth')}<b style="color:${o.freezeAuthority ? '#ff8a9b' : '#6ee7a0'}">${o.freezeAuthority ? short(o.freezeAuthority) : 'none ✓'}</b></div>
+    <div>${T('mintAuth')}<b style="color:${o.mintAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.mintAuthority ? short(o.mintAuthority) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
+    <div>${T('freezeAuth')}<b style="color:${o.freezeAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.freezeAuthority ? short(o.freezeAuthority) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
     <div>${T('exts')}<b>${o.extensions?.length ? esc(o.extensions.join(', ')) : '—'}</b></div>
     <div>${T('supply')}<b>${(Number(o.supply) / 10 ** o.decimals).toLocaleString('en-US', { maximumFractionDigits: 0 })}</b></div>`
     : `<div class="muted">${T('cantRead')} (${esc(o.error || 'not a mint')}).</div>`;
@@ -377,6 +378,7 @@ function renderExit(r) {
 function renderSellPressure(r) {
   const sp = r.sellPressure;
   const box = $('spBox');
+  if (sp?.skipped) { box.innerHTML = `<p class="muted">${T('spSkipStable')}</p>`; return; }
   if (!sp || (!sp.tradesAnalyzed && !(sp.h6.buys + sp.h6.sells))) { box.innerHTML = `<p class="muted">${T('spNoData')}</p>`; return; }
   const row = (w, label) => {
     const tot = w.buyUsd + w.sellUsd;

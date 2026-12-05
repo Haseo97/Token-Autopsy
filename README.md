@@ -123,6 +123,8 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 | Down > 90% / > 75% from ATH | +12 / +5 |
 | Transfer hook (Token-2022) | +10 |
 | GT Score < 30 / < 50 | +10 / +4 |
+| Pool younger than 24 h **and** price up > 300% in 24 h | score raised to at least 25 (**MEDIUM**) |
+| The 3 closest historical analogs are all RUG / DUMP cases | score raised to at least 25 (**MEDIUM**) |
 | One non-LP program address holds > 50% of supply and its owner program is **not** a known locker/vesting program (`lib/lockers.js`) | +10, and the score is raised to at least 25 (**MEDIUM**) |
 | ≥ 40% / ≥ 20% of supply in non-LP program accounts (locker, vesting, other pool) | +8 / +4 |
 | −50% in 24h / +300% in 24h | +8 / +6 |
@@ -140,6 +142,10 @@ Each finding adds or subtracts points. Everything starts from a baseline of +10,
 Risk levels: **0–24 LOW**, **25–49 MEDIUM**, **50–74 HIGH**, **75–100 CRITICAL**.
 
 **Big program holder rule.** If a single non-LP program account (an off-curve address / PDA, or an account owned by a program) holds more than 50% of supply, the report checks the account's owner program against `lib/lockers.js`: Streamflow, Streamflow Aligned Unlocks, Jupiter Lock (also used by Meteora DBC), Bonfida token-vesting, Magna Airlock V1/V2 and the Solana Foundation Rewards program. Each id comes from the project's official docs or repository (linked in the file) and was confirmed executable on mainnet. A known locker adds a neutral note (“60% of supply locked in Jupiter Lock — still check the unlock schedule”). Anything else gets +10 and a minimum of MEDIUM, because whoever controls that program can move the tokens. When the PDA's controlling program can't be read on-chain (its account is owned by the System Program), the finding says so instead of naming a program.
+
+**Floors after analog matching.** Two patterns can't end in LOW: a pool younger than 24 hours whose price is up more than 300% in 24 hours, and a token whose three closest analogs are all RUG / DUMP cases. Each adds a visible finding whose points lift the score to exactly 25, so the list of findings still explains the number. Example: P=NIS at 12 hours old and +3,900% in 24 h moves from LOW 20 to MEDIUM 25 when its score alone would be low.
+
+**Official issuers.** `lib/issuers.js` lists stablecoins from regulated issuers (USDC and EURC by Circle, USDT by Tether, PYUSD and USDG by Paxos), each mint taken from the issuer's own documentation. For these tokens the mint authority, freeze authority, permanent delegate and transfer hook are shown as one note, *“Controlled by the official issuer”*, with 0 points and no honeypot wording. The memecoin checks that don't apply to a fiat-backed stablecoin are skipped (holder concentration, program holders, liquidity / market cap, 24 h move, ATH drawdown, developer share, sell pressure, the +10 baseline and the floors above). A non-zero transfer fee still counts. PYUSD moves from CRITICAL 100 to LOW 0.
 
 **Age.** Age is the earlier of the oldest top pool and the first point of CoinGecko's holders chart. The chart is bucketed weekly and starts in October 2024, so it is only used when it is more than 7 days older than the first pool; for older tokens the age is shown as a lower bound (e.g. “2.2 years+”).
 
