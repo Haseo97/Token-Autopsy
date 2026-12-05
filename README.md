@@ -12,6 +12,16 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 
 **Live demo:** https://token-autopsy-beta.vercel.app · **Blink:** https://token-autopsy-beta.vercel.app/blink
 
+### Screenshots
+
+**Opening `/`:** a real autopsy (TRUMP, HIGH risk, closest analog MELANIA) loads instantly with a *Sample demo* badge. Paste any mint to scan your own token.
+
+![Token Autopsy home page with the instant TRUMP demo](docs/home-instant-demo.png)
+
+**How it works:** architecture flow, one card per data source (the 8 CoinGecko API endpoints used, Solana RPC calls, Jupiter exit check), and a comparison with a typical pre-swap check.
+
+![How Token Autopsy works: data sources and comparison](docs/how-it-works.png)
+
 ---
 
 ## Table of contents
