@@ -10,8 +10,19 @@ const I18N = {
     findings: '⚠️ Findings', holderTitle: '👥 Holder concentration', marketTitle: '💧 Liquidity & market', onchainTitle: '⛓️ On-chain (Solana RPC)',
     programNote: 'Tag <span class="tag prog">program</span> = off-curve/PDA or program-owned address (AMM pool, vault, locker), checked directly on Solana RPC and separated from regular wallets. Only labelled LPs are excluded from concentration.',
     historyTitle: '📜 Your on-chain autopsies', howTitle: 'How it works',
-    howList: '<li><b>CoinGecko API (core):</b> GeckoTerminal on-chain endpoints — token info & GT Score, holder distribution & top holders, pools/liquidity/volume, plus price & drawdown from ATH for every analog token.</li><li><b>Solana on-chain:</b> reads the mint account directly (mint/freeze authority, Token-2022 extensions like permanent delegate, transfer hook & transfer fee) + classifies top holders (wallet vs PDA/program).</li><li><b>Historical analog:</b> token features (concentration, liquidity ratio, authorities, age, GT Score, holders, momentum) are matched against a library of real cases (LIBRA, HAWK, MELANIA, TRUMP, BONK, WIF, …) using weighted distance.</li><li><b>Solana Action / Blink:</b> every result can be shared as a Blink and recorded permanently on Solana via the Memo program (an attestation signed by your wallet).</li>',
-    disclaimer: 'Not financial advice. Analog profiles are approximate early-stage conditions based on public reporting.',
+    demoBadge: 'SAMPLE DEMO', demoText: 'Auto-loaded sample autopsy for <b>{sym}</b> — paste any Solana mint above to scan your own token.',
+    demoSnap: 'snapshot {date} · refreshing live…', demoLive: '● live data', demoSnapOnly: 'snapshot {date}',
+    demoRug: 'High risk: TRUMP', demoSurv: 'Survivor: BONK', showFull: 'Show the full report (findings, holders, exit check, GT Score) ↓',
+    libCount: 'Matched against {cases} real Solana cases + {arch} archetypes', cgPill: '🦎 Core data by CoinGecko API · 8 endpoints',
+    flowMint: 'Mint address', flowMintSub: 'paste one or tap an example', flowOut: 'Risk score + historical analog', flowOutSub: 'in plain language, EN / ID', flowShareSub: 'share as a Blink or record on-chain',
+    s1k: '1 · CoinGecko API', s1t: 'Market, holders & GT Score', s1p: 'Live pools and liquidity, holder distribution and history, the last 300 trades, GT Score, ATH drawdown and categories.',
+    s2k: '2 · Solana mainnet RPC', s2t: 'On-chain truth', s2p: 'Reads the mint itself (authorities, Token-2022 traps) and sorts top holders into wallets, PDAs and known locker/vesting programs.',
+    s3k: '3 · Jupiter Swap API', s3t: 'Round-trip exit check', s3p: 'Quotes buying $100 with USDC and selling it straight back, to catch honeypots and hidden exit costs.', s3fee: 'no platform fee',
+    s4k: '4 · Autopsy & Blink', s4t: 'Score + historical analog', s4p: 'A 0–100 risk score with every point explained, and a match on {features} weighted features against {cases} sourced Solana cases + {arch} archetypes. Share it as a Blink or attest it with a Memo.',
+    cmpOldK: 'Typical pre-swap check', cmpOld: '<li>⚠️ Raw flags only: “Mint: revoked · Top 10: 78% · Liq: $393K”</li><li>❓ Leaves you to guess what the numbers mean together</li><li>✖️ No historical context, no sell simulation</li>',
+    cmpNewK: 'Token Autopsy', cmpNew1: '✅ A 0–100 verdict in plain language, with CoinGecko and Solana receipts for every point', cmpNew2: '🧬 Historical analog: <i>“{analog}”</i> — matched against {cases} real cases with verified sources', cmpNew3: '🚪 Exit check: a live Jupiter round-trip quote, plus a risk-gated swap in the Blink',
+    analogLike: '{sim}% like {sym} ({date}) — {word}', analogGeneric: 'the closest real case, and why it played out',
+    disclaimer: 'Not financial advice. Analogs are historical patterns, not buy or sell signals. Case facts come from cited public sources; case numbers are measured from CoinGecko and Solana.',
     similarity: 'similarity', same: 'In common:', diff: 'Differences:', now: 'Now', fromAth: 'from ATH', chart: 'chart', archetypeNow: 'Composite pattern from many real cases.',
     totalHolders: 'Total holders', top10All: 'Top 10 (all addresses)', top10ExLP: 'Top 10 excl. LP', top10Wallet: 'Top 10: regular wallets (on-chain)', top10Prog: 'Top 10: PDA/program non-LP', devHold: 'Developer holding', lpPool: 'LP pool (CoinGecko label)', noHolders: 'Top holder list not available.', rest: 'Rest',
     price: 'Price', mcap: 'Market cap', liq: 'Liquidity (all pools)', liqMcap: 'Liquidity / mcap', vol: '24h volume', chg: '24h price', age: 'Oldest pool age', bs: 'Buys / sells 24h', ath: 'ATH (CoinGecko)', fromAthL: 'From ATH',
@@ -44,8 +55,19 @@ const I18N = {
     findings: '⚠️ Temuan', holderTitle: '👥 Konsentrasi holder', marketTitle: '💧 Likuiditas & pasar', onchainTitle: '⛓️ On-chain (Solana RPC)',
     programNote: 'Tag <span class="tag prog">program</span> = alamat off-curve/PDA atau dimiliki program (pool AMM, vault, locker), dicek langsung ke Solana RPC dan dipisahkan dari wallet biasa. Hanya LP berlabel yang dikeluarkan dari hitungan konsentrasi.',
     historyTitle: '📜 Autopsi on-chain milik wallet Anda', howTitle: 'Cara kerja',
-    howList: '<li><b>CoinGecko API (core):</b> GeckoTerminal on-chain endpoints — token info & GT Score, distribusi holder & top holders, pools/likuiditas/volume, serta harga & drawdown dari ATH untuk token analog.</li><li><b>Solana on-chain:</b> baca mint account langsung (mint/freeze authority, Token-2022 extension seperti permanent delegate, transfer hook & transfer fee) + klasifikasi top holder (wallet vs PDA/program).</li><li><b>Historical analog:</b> fitur token (konsentrasi, rasio likuiditas, authority, umur, GT Score, holder, momentum) dicocokkan dengan pustaka kasus nyata (LIBRA, HAWK, MELANIA, TRUMP, BONK, WIF, …) memakai jarak berbobot.</li><li><b>Solana Action / Blink:</b> tiap hasil bisa dibagikan sebagai Blink dan dicatat permanen ke Solana lewat Memo program (attestation dari wallet Anda).</li>',
-    disclaimer: 'Bukan nasihat keuangan. Profil analog adalah perkiraan kondisi awal berdasarkan laporan publik.',
+    demoBadge: 'DEMO CONTOH', demoText: 'Contoh autopsi <b>{sym}</b> dimuat otomatis — tempel alamat mint Solana apa pun di atas untuk memindai token Anda.',
+    demoSnap: 'snapshot {date} · memuat data live…', demoLive: '● data live', demoSnapOnly: 'snapshot {date}',
+    demoRug: 'Risiko tinggi: TRUMP', demoSurv: 'Bertahan: BONK', showFull: 'Lihat laporan lengkap (temuan, holder, cek bisa-keluar, GT Score) ↓',
+    libCount: 'Dicocokkan dengan {cases} kasus nyata Solana + {arch} arketipe', cgPill: '🦎 Data inti dari CoinGecko API · 8 endpoint',
+    flowMint: 'Alamat mint', flowMintSub: 'tempel atau pilih contoh', flowOut: 'Skor risiko + analog historis', flowOutSub: 'bahasa awam, EN / ID', flowShareSub: 'bagikan sebagai Blink atau catat on-chain',
+    s1k: '1 · CoinGecko API', s1t: 'Pasar, holder & GT Score', s1p: 'Pool dan likuiditas live, distribusi dan riwayat holder, 300 transaksi terakhir, GT Score, jarak dari ATH, dan kategori token.',
+    s2k: '2 · Solana mainnet RPC', s2t: 'Fakta on-chain', s2p: 'Membaca mint langsung (authority, jebakan Token-2022) dan memilah top holder menjadi wallet, PDA, dan program locker/vesting yang dikenal.',
+    s3k: '3 · Jupiter Swap API', s3t: 'Cek bisa-keluar', s3p: 'Simulasi beli $100 dengan USDC lalu langsung jual kembali, untuk menangkap honeypot dan biaya keluar tersembunyi.', s3fee: 'tanpa platform fee',
+    s4k: '4 · Autopsi & Blink', s4t: 'Skor + analog historis', s4p: 'Skor risiko 0–100 dengan alasan untuk setiap poin, dan pencocokan {features} fitur berbobot dengan {cases} kasus nyata Solana bersumber + {arch} arketipe. Bagikan sebagai Blink atau catat dengan Memo.',
+    cmpOldK: 'Cek pre-swap biasa', cmpOld: '<li>⚠️ Hanya flag mentah: “Mint: revoked · Top 10: 78% · Liq: $393K”</li><li>❓ Anda harus menebak sendiri arti angka-angka itu</li><li>✖️ Tanpa konteks historis, tanpa simulasi jual</li>',
+    cmpNewK: 'Token Autopsy', cmpNew1: '✅ Vonis 0–100 dalam bahasa awam, dengan bukti dari CoinGecko dan Solana untuk setiap poin', cmpNew2: '🧬 Analog historis: <i>“{analog}”</i> — dicocokkan dengan {cases} kasus nyata bersumber terverifikasi', cmpNew3: '🚪 Cek bisa-keluar: quote Jupiter pulang-pergi live, plus swap di Blink yang dijaga skor risiko',
+    analogLike: 'mirip {sym} ({date}) {sim}% — {word}', analogGeneric: 'kasus nyata terdekat, dan kenapa hasilnya begitu',
+    disclaimer: 'Bukan nasihat keuangan. Analog adalah pola historis, bukan sinyal beli atau jual. Fakta kasus berasal dari sumber publik yang dikutip; angka kasus diukur dari CoinGecko dan Solana.',
     similarity: 'kemiripan', same: 'Kesamaan:', diff: 'Perbedaan:', now: 'Sekarang', fromAth: 'dari ATH', chart: 'chart', archetypeNow: 'Pola gabungan dari banyak kasus nyata.',
     totalHolders: 'Total holder', top10All: 'Top 10 (semua alamat)', top10ExLP: 'Top 10 di luar LP', top10Wallet: 'Top 10: wallet biasa (cek on-chain)', top10Prog: 'Top 10: PDA/program non-LP', devHold: 'Developer holding', lpPool: 'LP pool (label CoinGecko)', noHolders: 'Daftar top holder tidak tersedia.', rest: 'Sisanya',
     price: 'Harga', mcap: 'Market cap', liq: 'Likuiditas (total pool)', liqMcap: 'Likuiditas / mcap', vol: 'Volume 24j', chg: 'Harga 24j', age: 'Umur pool tertua', bs: 'Beli / jual 24j', ath: 'ATH (CoinGecko)', fromAthL: 'Dari ATH',
@@ -84,6 +106,7 @@ function applyI18n() {
   document.querySelectorAll('[data-i18n-html]').forEach((el) => { el.innerHTML = T(el.dataset.i18nHtml); });
   document.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.placeholder = T(el.dataset.i18nPh); });
   document.querySelectorAll('.lang button').forEach((b) => b.classList.toggle('on', b.dataset.lang === lang));
+  fillHow();
   const fl = document.getElementById('faqList');
   if (fl) fl.innerHTML = T('faq').map(([q, a]) => `<details class="faq-item"><summary>${q}</summary><p>${a}</p></details>`).join('');
   updateWalletBtn();
@@ -142,6 +165,70 @@ const errMsg = (e) => {
   return m || T('serverErr');
 };
 
+// ============================================================ how-it-works (dynamic bits)
+const fmt = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? `{${k}}`));
+let LIB = { cases: 26, archetypes: 3, features: 14 }; // replaced by analogLibrary from the API
+const CG_EPS = [
+  ['tokens/{mint}/info', 'GT Score, holder distribution, mint/freeze flags, developer %'],
+  ['tokens/{mint}?include=top_pools', 'price, liquidity, volume, pools, launch venue'],
+  ['tokens/{mint}/top_holders', 'top holders + LP labels'],
+  ['tokens/{mint}/holders_chart', 'holder history → token age'],
+  ['pools/{pool}/trades', 'last 300 trades → sell pressure, who is selling'],
+  ['tokens/multi/{mints}', 'live data for every analog token'],
+  ['coins/markets', 'ATH, drawdown, peak market cap'],
+  ['coins/{id}', 'categories: memecoin vs project'],
+];
+function fillHow() {
+  const v = { cases: LIB.cases, arch: LIB.archetypes, features: LIB.features };
+  $('cgEps').innerHTML = CG_EPS.map(([e, d]) => `<code title="${esc(d)}">${esc(e)}</code>`).join('');
+  $('s4p').textContent = fmt(T('s4p'), v);
+  const a = current?.analogs?.[0];
+  const analog = a ? fmt(T('analogLike'), { sim: a.similarity, sym: a.archetype ? a.name : a.symbol, date: a.date, word: a.outcomeWord }) : T('analogGeneric');
+  $('cmpNew').innerHTML = [T('cmpNew1'), fmt(T('cmpNew2'), { ...v, analog: esc(analog) }), T('cmpNew3')].map((x) => `<li>${x}</li>`).join('');
+  $('libCount').textContent = fmt(T('libCount'), v);
+}
+
+// ============================================================ instant demo (no extra click: / shows a real result)
+const DEMOS = { trump: '6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN', bonk: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' };
+let demo = null; // id of the demo on screen, null once the user scans something
+function setDemoUI(on) {
+  $('demoBar').classList.toggle('hidden', !on);
+  $('moreWrap').classList.toggle('hidden', !on);
+  $('fullReport').classList.toggle('hidden', on);
+}
+function demoBar(r, state) {
+  const sym = r.token?.symbol || '?';
+  $('demoText').innerHTML = fmt(T('demoText'), { sym: esc(sym) });
+  const date = (r.generatedAt || '').slice(0, 10);
+  $('demoState').textContent = state === 'live' ? T('demoLive') : fmt(T(state === 'loading' ? 'demoSnap' : 'demoSnapOnly'), { date });
+  $('demoState').className = `demo-state ${state}`;
+  $('demoSwitch').innerHTML = [['trump', T('demoRug')], ['bonk', T('demoSurv')]]
+    .map(([id, l]) => `<button class="chip${id === demo ? ' on' : ''}" data-demo="${id}">${esc(l)}</button>`).join('');
+}
+async function showDemo(id) {
+  demo = id;
+  const address = DEMOS[id];
+  $('addr').value = address;
+  ['error', 'loading'].forEach((x) => $(x).classList.add('hidden'));
+  setDemoUI(true);
+  // 1) instant: real snapshot produced by scripts/build-demo.mjs (same pipeline as /api/autopsy)
+  try {
+    const snap = await (await fetch(`/demo/${id}.${lang}.json`)).json();
+    if (demo !== id) return;
+    current = snap; render(snap); demoBar(snap, 'loading');
+  } catch { $('loading').classList.remove('hidden'); }
+  // 2) refresh with live data in the background
+  try {
+    const r = await fetch(`/api/autopsy?address=${address}&lang=${lang}`);
+    const j = await safeJson(r);
+    if (demo !== id || !r.ok) { if (demo === id && current) demoBar(current, 'snap'); return; }
+    current = j; render(j); demoBar(j, 'live');
+  } catch { if (demo === id && current) demoBar(current, 'snap'); }
+  finally { if (demo === id) $('loading').classList.add('hidden'); }
+}
+$('demoSwitch').onclick = (e) => { const id = e.target.dataset.demo; if (id && id !== demo) showDemo(id); };
+$('moreBtn').onclick = () => { $('fullReport').classList.remove('hidden'); $('moreWrap').classList.add('hidden'); };
+
 // ============================================================ autopsy
 let current = null;
 $('chips').innerHTML = EXAMPLES.map(([l, a]) => `<button class="chip" data-a="${a}">${l}</button>`).join('');
@@ -149,6 +236,8 @@ $('chips').onclick = (e) => { const a = e.target.dataset.a; if (a) { $('addr').v
 $('form').onsubmit = (e) => { e.preventDefault(); const a = $('addr').value.trim(); if (a) run(a); };
 
 async function run(address) {
+  demo = null;
+  setDemoUI(false);
   const u = new URL(location.href);
   u.searchParams.set('address', address);
   u.searchParams.set('lang', lang);
@@ -171,6 +260,8 @@ async function run(address) {
 
 function render(r) {
   $('result').classList.remove('hidden');
+  if (r.analogLibrary) LIB = r.analogLibrary;
+  fillHow();
   $('tImg').src = r.token.image || '/api/card';
   $('tName').textContent = `${r.token.name || '?'} (${r.token.symbol || '?'})`;
   $('tAddr').textContent = r.address;
@@ -482,7 +573,8 @@ async function loadHistory() {
     : `<li class="muted">${T('noHistory')}</li>`;
 }
 
-$('copyBtn').onclick = () => { navigator.clipboard.writeText(location.href); $('copyBtn').textContent = T('copied'); setTimeout(() => ($('copyBtn').textContent = T('copy')), 1500); };
+const shareUrl = () => { const u = new URL(location.href); if (current?.address) { u.searchParams.set('address', current.address); u.searchParams.set('lang', lang); } return u.toString(); };
+$('copyBtn').onclick = () => { navigator.clipboard.writeText(shareUrl()); $('copyBtn').textContent = T('copied'); setTimeout(() => ($('copyBtn').textContent = T('copy')), 1500); };
 
 // ============================================================ language switch + boot
 document.querySelectorAll('.lang button').forEach((b) => {
@@ -491,10 +583,11 @@ document.querySelectorAll('.lang button').forEach((b) => {
     lang = b.dataset.lang;
     localStorage.setItem('lang', lang);
     applyI18n();
-    if (current) run(current.address);
+    if (demo) showDemo(demo);
+    else if (current) run(current.address);
     else { const u = new URL(location.href); u.searchParams.set('lang', lang); history.replaceState(null, '', u); }
   };
 });
 applyI18n();
 const qa = params.get('address');
-if (qa) { $('addr').value = qa; run(qa); }
+if (qa) { $('addr').value = qa; run(qa); } else showDemo('trump');

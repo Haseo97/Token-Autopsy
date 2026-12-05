@@ -31,6 +31,13 @@
     <div class="chips" id="chips"></div>
   </section>
 
+  <div id="demoBar" class="demobar hidden" role="status">
+    <span class="demo-badge" data-i18n="demoBadge">SAMPLE DEMO</span>
+    <span class="demo-text" id="demoText"></span>
+    <span class="demo-state" id="demoState"></span>
+    <span class="demo-switch" id="demoSwitch"></span>
+  </div>
+
   <section id="loading" class="hidden card center"><div class="spinner"></div><p data-i18n="loading"></p></section>
   <section id="error" class="hidden card err"></section>
 
@@ -61,9 +68,12 @@
       </div>
     </div>
 
-    <h3 class="sec" data-i18n="analogTitle"></h3>
+    <div class="sec-row"><h3 class="sec" data-i18n="analogTitle"></h3><span class="muted small" id="libCount"></span></div>
     <div id="analogs" class="grid three"></div>
 
+    <div id="moreWrap" class="more-wrap hidden"><button id="moreBtn" class="btn ghost" data-i18n="showFull">Show the full report ↓</button></div>
+
+    <div id="fullReport">
     <h3 class="sec" data-i18n="findings"></h3>
     <div class="card"><ul id="factors" class="factors"></ul></div>
 
@@ -99,6 +109,7 @@
         </div>
       </div>
     </div>
+    </div>
   </section>
 
   <section id="historySec" class="hidden">
@@ -106,9 +117,33 @@
     <div class="card"><ul id="history" class="history"></ul></div>
   </section>
 
-  <section class="how card">
-    <h3 data-i18n="howTitle"></h3>
-    <ol data-i18n-html="howList"></ol>
+  <section class="how" id="how">
+    <div class="sec-row"><h3 class="sec" data-i18n="howTitle"></h3><a class="cg-pill" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener" data-i18n="cgPill"></a></div>
+    <div class="card how-box">
+      <div class="flow" aria-label="Architecture">
+        <div class="node in"><b>📋 <span data-i18n="flowMint"></span></b><small data-i18n="flowMintSub"></small></div>
+        <div class="arrow">→</div>
+        <div class="node srcs"><span class="src-tag cg">CoinGecko API</span><span class="src-tag sol">Solana RPC</span><span class="src-tag jup">Jupiter</span></div>
+        <div class="arrow">→</div>
+        <div class="node out"><b>🎯 <span data-i18n="flowOut"></span></b><small data-i18n="flowOutSub"></small></div>
+        <div class="arrow">→</div>
+        <div class="node share"><b>⚡ Blink · ⛓️ Memo</b><small data-i18n="flowShareSub"></small></div>
+      </div>
+      <div class="steps">
+        <div class="step cg"><div class="step-k" data-i18n="s1k"></div><h4 data-i18n="s1t"></h4><p data-i18n="s1p"></p>
+          <div class="eps" id="cgEps"></div></div>
+        <div class="step sol"><div class="step-k" data-i18n="s2k"></div><h4 data-i18n="s2t"></h4><p data-i18n="s2p"></p>
+          <div class="eps"><code>getAccountInfo</code><code>getMultipleAccounts</code><code>Ed25519 off-curve (PDA)</code><code>Memo program</code></div></div>
+        <div class="step jup"><div class="step-k" data-i18n="s3k"></div><h4 data-i18n="s3t"></h4><p data-i18n="s3p"></p>
+          <div class="eps"><code>/swap/v2/build</code><code data-i18n="s3fee"></code></div></div>
+        <div class="step out"><div class="step-k" data-i18n="s4k"></div><h4 data-i18n="s4t"></h4><p id="s4p"></p>
+          <div class="eps"><code>0–100 risk</code><code>Solana Action</code><code>SPL Memo</code></div></div>
+      </div>
+      <div class="compare">
+        <div class="cmp old"><div class="cmp-k" data-i18n="cmpOldK"></div><ul data-i18n-html="cmpOld"></ul></div>
+        <div class="cmp new"><div class="cmp-k" data-i18n="cmpNewK"></div><ul id="cmpNew"></ul></div>
+      </div>
+    </div>
     <p class="muted small" data-i18n="disclaimer"></p>
   </section>
 

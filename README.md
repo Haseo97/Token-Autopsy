@@ -41,6 +41,8 @@ Most pre-swap checkers stop at a list of red flags (“mint authority: off”, �
 
 ## Features
 
+- **Instant demo on `/`:** the home page shows a real autopsy right away (TRUMP: HIGH risk, closest analog MELANIA) with a *Sample demo* badge, no extra click. A snapshot made by the real pipeline (`public/demo/*.json`, EN + ID) renders in under a second, then is replaced by live `/api/autopsy` data. A switch shows a survivor (BONK) for contrast, and the full report opens with one click. Pasting any mint or opening `/?address=<mint>` turns the demo off.
+- **Visual “How it works”:** an architecture flow (mint → CoinGecko API + Solana RPC + Jupiter → risk score + analog → Blink / Memo), one card per data source listing the exact CoinGecko endpoints and RPC calls used, and a comparison with a typical pre-swap check.
 - **Risk score 0–100** with plain-language findings, each tagged with its source (CoinGecko or Solana).
 - **Historical analogs:** the 3 closest cases from a library of 26 real Solana tokens (each with sources) + 3 mechanism archetypes, with shared traits, key differences, launch venue, a size comparison, and where each case trades today.
 - **Holder concentration:** top 10 / 11–20 / 21–40 / rest, top-10 holder list, developer holding, LP share, and wallet vs program accounts.
@@ -358,10 +360,12 @@ lib/
   lockers.js            known locker / vesting program ids with official sources
 scripts/
   build-analogs.mjs     regenerates lib/analog-profiles.js from real data
+  build-demo.mjs        regenerates the instant-demo snapshots in public/demo/
   cache.js              in-memory TTL cache
   http.js               response helpers, Action CORS headers
 public/
-  index.html, app.js, style.css   frontend (i18n, Q&A, Wallet Standard connect)
+  index.html, app.js, style.css   frontend (i18n, instant demo, Q&A, Wallet Standard connect)
+  demo/                 instant-demo snapshots (trump / bonk × en / id), generated
   blink.html, blink.js            built-in Blink viewer (renders + executes the Action)
   actions.json                    Solana Actions rules
 dev-server.mjs          local server that mimics Vercel routing
