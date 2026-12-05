@@ -42,7 +42,8 @@ const I18N = {
     spCoverage: 'Trade data covers the last {h}h', spNoData: 'Not enough recent trading to judge sell pressure.', spHolders: 'Top holders selling',
     spNoHolderSells: 'No top holder sold in the analyzed trades.', spDev: 'Developer wallet sold', spRatio: 'sell/buy', spSoldTag: 'sold',
     spSource: 'From the most liquid pool ({pool}), CoinGecko trades + pool transactions.',
-    spCountNote: 'Too many trades to total in USD for this window, so the ratio uses transaction counts from all pools.',
+    spCountNote: 'USD volume isn\'t reliable for this window (too many trades, one side under $100 or only a few trades, or the main pool disagrees with all pools combined), so the ratio uses transaction counts from all pools.',
+    spCapped: 'capped at 10×',
 
   },
   id: {
@@ -87,7 +88,8 @@ const I18N = {
     spCoverage: 'Data transaksi mencakup {h} jam terakhir', spNoData: 'Belum cukup transaksi untuk menilai tekanan jual.', spHolders: 'Top holder yang menjual',
     spNoHolderSells: 'Tidak ada top holder yang menjual di transaksi yang dianalisis.', spDev: 'Wallet developer menjual', spRatio: 'jual/beli', spSoldTag: 'menjual',
     spSource: 'Dari pool paling likuid ({pool}), data trades + transaksi pool CoinGecko.',
-    spCountNote: 'Transaksi terlalu banyak untuk dijumlah dalam USD di rentang ini, jadi rasionya memakai jumlah transaksi dari semua pool.',
+    spCountNote: 'Volume USD di rentang ini tidak bisa diandalkan (transaksi terlalu banyak, salah satu sisi di bawah $100 atau hanya sedikit transaksi, atau pool utama berlawanan arah dengan gabungan semua pool), jadi rasionya memakai jumlah transaksi dari semua pool.',
+    spCapped: 'dibatasi maks. 10×',
 
   },
 };
@@ -280,6 +282,10 @@ function render(r) {
   $('level').textContent = r.risk.level;
   $('level').style.color = c;
 
+  // Official stablecoins have no historical analogs: hide the whole section (title + library count + cards).
+  const noAnalogs = !r.analogs?.length;
+  $('analogs').classList.toggle('hidden', noAnalogs);
+  $('libCount').parentElement.classList.toggle('hidden', noAnalogs);
   $('analogs').innerHTML = r.analogs.map((a) => {
     const now = a.now;
     const nowTxt = now
@@ -386,7 +392,7 @@ function renderSellPressure(r) {
     const ratio = w.ratio;
     const hot = ratio !== null && ratio >= 1.5;
     return `<div class="sp-row">
-      <div class="sp-head"><b>${label}</b><span class="${hot ? 'bad' : 'muted'}">${ratio !== null ? `${ratio.toFixed(1)}× ${T('spRatio')}` : 'n/a'}</span></div>
+      <div class="sp-head"><b>${label}</b><span class="${hot ? 'bad' : 'muted'}">${ratio !== null ? `${w.ratioCapped ? '>10' : ratio.toFixed(1)}× ${T('spRatio')}${w.ratioCapped ? ` (${T('spCapped')})` : ''}` : 'n/a'}</span></div>
       <div class="sp-bar">${ratio === null ? '' : `<i class="sell" style="width:${sellPct}%"></i><i class="buy" style="width:${100 - sellPct}%"></i>`}</div>
       <div class="sp-meta">${w.ratioBy === 'usd'
         ? `<span>🔴 ${usd(w.sellUsd)} ${T('spSold')}</span><span>🟢 ${usd(w.buyUsd)} ${T('spBought')}</span>`
