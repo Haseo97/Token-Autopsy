@@ -20,6 +20,8 @@ const { autopsy, collect, features, score, applyFloors } = await import('../lib/
 const { clearCache } = await import('../lib/cache.js');
 const { swapPolicy } = await import('../lib/swappolicy.js');
 const { MAX_RATIO } = await import('../lib/sellpressure.js');
+const { stablePeerCards } = await import('../lib/stablecoins.js');
+const PEERS = await import('../lib/stable-peers.js');
 const { default: blinkHandler } = await import('../api/actions/autopsy.js');
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
@@ -353,4 +355,34 @@ describe('c) a fake "USDC" whose mint is not linked to a CoinGecko stablecoin â†
       assert.equal(S.value, base.value, 'renaming to USDC changed the score');
     },
     'non-stablecoin fixture');
+});
+
+// ------------------------------------------------------------------ stablecoin that Jupiter can buy but not sell back
+describe('d) stablecoin whose exit check fails (no sell route) â†’ exactly one same-exit-pattern peer card, never memecoin analogs', () => {
+  eachMatching((c) => c.F?.stable && !c.en.issuer && c.en.exit?.status === 'no_sell_route',
+    (c) => {
+      for (const r of [c.en, c.id]) {
+        assert.equal(r.analogs.length, 1, `${r.analogs.length} cards`);
+        const a = r.analogs[0];
+        assert.ok(a.peer, 'card is not a stablecoin peer');
+        assert.notEqual(a.address, c.fx.address, 'compared with itself');
+        assert.ok(a.traits.same.length >= 2 && a.traits.diff.length >= 1, 'missing similarities/differences');
+        assert.ok(a.sources.length && a.sources.every((x) => /^https:\/\//.test(x.url)), 'sources');
+        assert.ok(a.peer.matching >= 2 && a.peer.matching <= a.peer.scanned);
+      }
+      assert.match(c.en.analogs[0].headline, /buy but not sell back/);
+      assert.match(c.id.analogs[0].headline, /dibeli tapi tidak bisa dijual/);
+      assert.ok(c.en.risk.levelKey !== 'LOW', 'no sell route but LOW');
+    },
+    'stablecoin without a sell route');
+
+  eachMatching((c) => c.F?.stable,
+    (c) => {
+      // the same stablecoin with a working exit or an off-peg price: never a peer card
+      const ok = { ...c.F, exit: { ...(c.F.exit || {}), status: 'ok' } };
+      assert.equal(stablePeerCards(ok, c.fx.address, 'en').length, 0, 'peer card without the no-sell-route pattern');
+      const { STABLE_PEERS } = PEERS;
+      for (const p of STABLE_PEERS.peers) assert.equal(p.buyRoute?.length > 0, true, `${p.symbol}: peer without a buy route`);
+    },
+    'stablecoin fixture');
 });

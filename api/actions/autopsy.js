@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       const icon = `${base}/api/card?s=${r.risk.value}&k=${r.risk.levelKey}&l=${encodeURIComponent(r.risk.level)}&sym=${encodeURIComponent(r.token.symbol || '')}&lang=${lang}`;
       const analogNote = a ? {
         label: t('Pola mirip', 'Similar pattern'),
-        text: `${a.archetype ? a.name : a.symbol} (${a.outcomeWord}) · ${a.similarity}%`,
+        text: a.peer ? `${a.symbol} (${a.outcomeWord}) · ${a.peer.matching}/${a.peer.scanned}` : `${a.archetype ? a.name : a.symbol} (${a.outcomeWord}) · ${a.similarity}%`,
         detail: r.analogSummary,
         disclaimer: t('Pola historis, bukan sinyal beli atau jual.', 'Historical pattern, not a buy or sell signal.'),
       } : null;

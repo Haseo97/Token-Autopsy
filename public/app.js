@@ -1,4 +1,6 @@
 // ============================================================ i18n
+let LIB_V = null; // library counts for the analog section header
+let PEER = null; // stablecoin peer card shown (its header replaces the library count)
 const I18N = {
   en: {
     connect: 'Connect Wallet', disconnect: 'Disconnect', heroTitle: 'Dissect any Solana token in 3 seconds.',
@@ -32,7 +34,7 @@ const I18N = {
     connected: 'Wallet connected', rejected: 'Request was rejected in the wallet.', serverErr: 'Server error. Please try again in a moment.', invalid: 'Invalid Solana mint address.', notFound: 'Token not found on CoinGecko (GeckoTerminal) for Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
-    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources', issuerRow: 'Official issuer', issuerCtrl: 'controlled by the official issuer', spSkipStable: 'Not applied: this is an official stablecoin, so buy/sell flow says nothing about rug risk.',
+    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources', peerCount: 'Solana stablecoins with this exit pattern', peerLib: 'Compared with {n} Solana stablecoins on CoinGecko, Jupiter check {date}', issuerRow: 'Official issuer', issuerCtrl: 'controlled by the official issuer', spSkipStable: 'Not applied: this is an official stablecoin, so buy/sell flow says nothing about rug risk.',
     exTitle: '🚪 Exit check (Jupiter)', exLine: 'Buy ${a}, sell it right back → you get', exLoss: 'lost on the round trip',
     exNoSell: '⛔ Jupiter found a route to buy but NO route to sell. This token may be impossible to sell.',
     exNoBuy: 'Jupiter found no route to buy this token, so the exit check could not run.',
@@ -79,7 +81,7 @@ const I18N = {
     connected: 'Wallet terhubung', rejected: 'Permintaan ditolak di wallet.', serverErr: 'Server error. Coba lagi sebentar.', invalid: 'Alamat mint Solana tidak valid.', notFound: 'Token tidak ditemukan di CoinGecko (GeckoTerminal) untuk Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
-    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber', issuerRow: 'Penerbit resmi', issuerCtrl: 'dikendalikan penerbit resmi', spSkipStable: 'Tidak dihitung: ini stablecoin resmi, jadi arus beli/jual tidak menunjukkan risiko rug.',
+    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber', peerCount: 'stablecoin Solana dengan pola exit ini', peerLib: 'Dibandingkan dengan {n} stablecoin Solana di CoinGecko, cek Jupiter {date}', issuerRow: 'Penerbit resmi', issuerCtrl: 'dikendalikan penerbit resmi', spSkipStable: 'Tidak dihitung: ini stablecoin resmi, jadi arus beli/jual tidak menunjukkan risiko rug.',
     exTitle: '🚪 Cek bisa-keluar (Jupiter)', exLine: 'Beli ${a}, dijual lagi dapat', exLoss: 'hilang saat beli lalu jual',
     exNoSell: '⛔ Jupiter menemukan rute beli tapi TIDAK ADA rute jual. Token ini mungkin tidak bisa dijual.',
     exNoBuy: 'Jupiter tidak menemukan rute untuk membeli token ini, jadi cek bisa-keluar tidak bisa dilakukan.',
@@ -187,9 +189,10 @@ function fillHow() {
   $('cgEps').innerHTML = CG_EPS.map(([e, d]) => `<code title="${esc(d)}">${esc(e)}</code>`).join('');
   $('s4p').textContent = fmt(T('s4p'), v);
   const a = current?.analogs?.[0];
-  const analog = a ? fmt(T('analogLike'), { sim: a.similarity, sym: a.archetype ? a.name : a.symbol, date: a.date, word: a.outcomeWord }) : T('analogGeneric');
+  const analog = a && !a.peer ? fmt(T('analogLike'), { sim: a.similarity, sym: a.archetype ? a.name : a.symbol, date: a.date, word: a.outcomeWord }) : T('analogGeneric');
   $('cmpNew').innerHTML = [T('cmpNew1'), fmt(T('cmpNew2'), { ...v, analog: esc(analog) }), T('cmpNew3')].map((x) => `<li>${x}</li>`).join('');
-  $('libCount').textContent = fmt(T('libCount'), v);
+  LIB_V = v;
+  if (!PEER) $('libCount').textContent = fmt(T('libCount'), v);
 }
 
 // ============================================================ instant demo (no extra click: / shows a real result)
@@ -294,6 +297,10 @@ function render(r) {
   const noAnalogs = !r.analogs?.length;
   $('analogs').classList.toggle('hidden', noAnalogs);
   $('libCount').parentElement.classList.toggle('hidden', noAnalogs);
+  // Stablecoin without a sell route: one peer card from a dated Jupiter scan, not the historical case library.
+  const peer = r.analogs?.[0]?.peer;
+  PEER = peer || null;
+  $('libCount').textContent = peer ? fmt(T('peerLib'), { n: peer.scanned, date: peer.measuredAt.slice(0, 10) }) : fmt(T('libCount'), LIB_V || {});
   $('analogs').innerHTML = r.analogs.map((a) => {
     const now = a.now;
     const nowTxt = now
@@ -301,7 +308,7 @@ function render(r) {
       : a.archetype ? T('archetypeNow') : '';
     return `<div class="card analog">
       <div style="display:flex;justify-content:space-between;align-items:start">
-        <div><div class="sim">${a.similarity}%</div><div class="muted small">${T('similarity')}</div></div>
+        ${a.peer ? `<div><div class="sim">${a.peer.matching}/${a.peer.scanned}</div><div class="muted small">${T('peerCount')}</div></div>` : `<div><div class="sim">${a.similarity}%</div><div class="muted small">${T('similarity')}</div></div>`}
         <span class="badge ${a.outcomeLabel.tone}">${esc(a.outcomeLabel.id)}</span>
       </div>
       <h4>${a.archetype ? '🧩 ' + esc(a.name) : `${esc(a.symbol)} <span class="muted small">· ${esc(a.date)}</span>`}</h4>
