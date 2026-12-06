@@ -47,6 +47,7 @@ for (const file of files) {
     // Counterfactual inputs for rule 5: the same features (from the cached replay) with one flag switched on.
     const F = features(await collect(fx.address));
     F.exit = c.en.exit;
+    c.F = F; // kept for the in-memory stablecoin variants below (fixtures are never modified)
     const rescore = (G) => applyFloors(score(G, c.en.onchain, 'en'), G, c.en.analogs, 'en');
     c.cf = {
       honeypot: rescore({ ...F, honeypot: 'yes' }),
@@ -113,13 +114,16 @@ describe('analog #1 is RUG / DUMP → never LOW without a caution', () => {
 });
 
 // ------------------------------------------------------------------ 4. official issuers
-describe('official-issuer tokens → LOW, no "honeypot", no sell pressure, no analogs', () => {
+describe('stablecoins (listed issuers + detected via CoinGecko) → issuer controls never add points; LOW unless a real problem; no "honeypot", no sell pressure, no analogs', () => {
+  // real problems that still count for a stablecoin: exit check, liquidity / volume on Solana, transfer tax, depeg
+  const REAL = /exit|route|Jupiter|Liquidity only|Liquidity \$|volume|transfer tax|Off its peg/i;
   eachMatching((c) => c.en.issuer,
     (c) => {
-      assert.equal(c.en.risk.levelKey, 'LOW', `got ${c.en.risk.value} ${c.en.risk.levelKey}`);
+      const pos = c.en.risk.factors.filter((f) => f.points > 0);
+      for (const f of pos) assert.match(f.title, REAL, `non-real-problem finding adds points: ${f.title}`);
+      if (!pos.length) assert.equal(c.en.risk.levelKey, 'LOW', `no real problem but ${c.en.risk.value} ${c.en.risk.levelKey}`);
       assert.doesNotMatch(visibleText(c), /honeypot/i);
       assert.ok(!c.en.sellPressure || c.en.sellPressure.skipped, 'sell pressure was computed');
-      assert.equal(c.en.risk.factors.filter((f) => /sell|selling/i.test(f.title)).length, 0, 'a sell-pressure finding is present');
       assert.equal(c.en.analogs.length, 0, 'analogs are shown');
     },
     'official issuer');
@@ -146,11 +150,11 @@ describe('counterfactual: same tokens flagged as honeypot / without a sell route
         if (variant === 'honeypot') r.gt = { ...r.gt, honeypot: 'yes' };
         else r.exit = { ...(r.exit || {}), status: 'no_sell_route' };
         // official issuers: the honeypot flag is an issuer note (rule 4), so it doesn't hide the swap
-        if (variant === 'honeypot' && c.en.issuer) assert.equal(swapPolicy(r).allowed, true, 'issuer: swap hidden by the honeypot flag');
+        if (variant === 'honeypot' && c.en.issuer && !c.en.issuer.auto) assert.equal(swapPolicy(r).allowed, true, 'issuer: swap hidden by the honeypot flag');
         else assert.equal(swapPolicy(r).allowed, false, `${variant}: swap allowed`);
       }
-      if (c.en.issuer) {
-        // official issuers: the honeypot flag becomes an issuer note, never a score or the word "honeypot" (rule 4)
+      if (c.en.issuer && !c.en.issuer.auto) {
+        // listed official issuers: the honeypot flag becomes an issuer note, never a score or the word "honeypot" (rule 4)
         const S = c.cf.honeypot;
         assert.equal(S.levelKey, 'LOW', `issuer + honeypot flag: ${S.value} ${S.levelKey}`);
         assert.doesNotMatch(S.factors.map((f) => `${f.title} ${f.human}`).join(' '), /honeypot/i);
@@ -300,4 +304,53 @@ describe('sell-pressure card texts exist in EN and ID, one distinct text per rea
     });
   }
   it('EN and ID differ', () => assert.notEqual(blocks[0], blocks[1]));
+});
+
+// ------------------------------------------------------------------ stablecoins detected from CoinGecko data
+const REALP = /exit|route|Jupiter|Liquidity only|Liquidity \$|volume|transfer tax|Off its peg/i;
+const variant = (c, patch, lang = 'en') => {
+  const G = { ...c.F, ...patch };
+  const S = applyFloors(score(G, c.en.onchain, lang), G, [], lang);
+  return { G, S };
+};
+
+describe('a) stablecoin in a CoinGecko stablecoin category, on its peg, sellable → exception: LOW (unless a real problem) and no analogs', () => {
+  eachMatching((c) => c.F?.stable?.peg && c.F.stable.onPeg,
+    (c) => {
+      const failed = c.en.gt?.honeypot === 'yes' || c.en.exit?.status === 'no_sell_route';
+      if (failed) { assert.equal(c.en.issuer, null, 'exit check failed but the exception was applied'); return; }
+      assert.ok(c.en.issuer, 'stablecoin on peg did not get the exception');
+      assert.equal(c.en.analogs.length, 0);
+      if (!c.en.risk.factors.some((x) => x.points > 0)) assert.equal(c.en.risk.levelKey, 'LOW');
+      for (const x of c.en.risk.factors.filter((y) => y.points > 0)) assert.match(x.title, REALP);
+      if (c.en.issuer.backing !== 'fiat') assert.ok(c.en.risk.factors.some((x) => /Synthetic stablecoin|Backing not listed as fiat/.test(x.title)), 'missing backing note');
+    },
+    'stablecoin on peg');
+});
+
+describe('b) the same stablecoins off their peg (> 2 %) → no exception, depeg finding, scored normally', () => {
+  eachMatching((c) => c.F?.stable?.peg,
+    (c) => {
+      for (const price of [0.95, 1.06]) {
+        const { G, S } = variant(c, { stable: { ...c.F.stable, price, deviation: price - 1, onPeg: false } });
+        assert.equal(G.issuer, null, `exception applied at ${price}`);
+        const dp = S.factors.find((x) => /Off its peg/.test(x.title));
+        assert.ok(dp && dp.points > 0, 'no depeg finding');
+        if (G.mintActive === true) assert.ok(S.factors.some((x) => x.title === 'Mint authority is active' && x.points > 0), 'mint authority not scored');
+        const id = variant(c, { stable: { ...c.F.stable, price, deviation: price - 1, onPeg: false } }, 'id').S;
+        assert.ok(id.factors.some((x) => /Lepas dari peg/.test(x.title)), 'depeg finding missing in ID');
+      }
+    },
+    'stablecoin with a peg');
+});
+
+describe('c) a fake "USDC" whose mint is not linked to a CoinGecko stablecoin → scored like any token', () => {
+  eachMatching((c) => !c.F?.stable && !c.F?.issuerStatic,
+    (c) => {
+      const base = variant(c, {}).S;
+      const { G, S } = variant(c, { symbol: 'USDC', name: 'USD Coin' });
+      assert.equal(G.issuer, null, 'a stablecoin name/symbol alone gave the exception');
+      assert.equal(S.value, base.value, 'renaming to USDC changed the score');
+    },
+    'non-stablecoin fixture');
 });

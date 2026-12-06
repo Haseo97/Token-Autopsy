@@ -21,7 +21,7 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 1. **Historical analogs with sources.** Every scan is matched against 26 real Solana cases (plus 3 archetypes) whose numbers are measured from the CoinGecko API and Solana RPC, and each case cites the sources for what happened. → [TRUMP report: closest analog MELANIA, with 4 sources](https://token-autopsy-beta.vercel.app/?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en)
 2. **Catches what a flag list misses.** On CARDS, 54.5% of the supply sits in one program address that isn't a known locker or vesting contract, so it can't be assumed locked and the score is held at least at MEDIUM. → [CARDS report](https://token-autopsy-beta.vercel.app/?address=CARDSccUMFKoPRZxt5vt3ksUbxEFEcnZ3H2pd3dKxYjp&lang=en)
 3. **Risk-gated swap in a Blink.** HIGH and CRITICAL tokens need a ticked risk confirmation before the Jupiter swap, honeypots and tokens with no sell route get no swap button, and Token Autopsy adds no platform fee. → [TRUMP Blink (HIGH risk)](https://token-autopsy-beta.vercel.app/blink?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en) · [on-chain proof of a swap made from it](docs/swap-onchain.png)
-4. **Tested, not tuned.** `npm test` replays frozen API responses for 29 real tokens (9 fixed, 20 random from CoinGecko trending and new pools) offline, without an API key. Its 267 tests check general rules rather than exact scores: risk floors, official-issuer stablecoins, unsellable tokens, sell-pressure ratios, program labels and EN/ID text. → [test/score.test.mjs](test/score.test.mjs)
+4. **Tested, not tuned.** `npm test` replays frozen API responses for 37 real tokens (17 fixed, including 10 stablecoins, and 20 random from CoinGecko trending and new pools) offline, without an API key. Its 365 tests check general rules rather than exact scores: risk floors, stablecoins (detection, depeg, fake look-alikes), unsellable tokens, sell-pressure ratios, program labels and EN/ID text. → [test/score.test.mjs](test/score.test.mjs)
 
 ### Screenshots
 
@@ -163,6 +163,8 @@ Risk levels: **0–24 LOW**, **25–49 MEDIUM**, **50–74 HIGH**, **75–100 CR
 **Floors after analog matching.** Three patterns can't end in LOW: a pool younger than 24 hours whose price is up more than 300% in 24 hours, a token whose three closest analogs are all RUG / DUMP cases, and a token down more than 40% in 24 hours with under $100K of liquidity (QI at −51% with thin liquidity moves from LOW 11 to MEDIUM 25). Each adds a visible finding whose points lift the score to exactly 25, so the list of findings still explains the number. Example: P=NIS at 12 hours old and +3,900% in 24 h moves from LOW 20 to MEDIUM 25 when its score alone would be low. If the score still ends LOW while the #1 analog is a RUG / DUMP case, the summary opens with a ⚠️ caution line that names that case.
 
 **Official issuers.** `lib/issuers.js` lists stablecoins from regulated issuers (USDC and EURC by Circle, USDT by Tether, PYUSD and USDG by Paxos), each mint taken from the issuer's own documentation. For these tokens the mint authority, freeze authority, permanent delegate and transfer hook are shown as one note, *“Controlled by the official issuer”*, with 0 points and no honeypot wording. The memecoin checks that don't apply to a fiat-backed stablecoin are skipped (holder concentration, program holders, liquidity / market cap, 24 h move, ATH drawdown, developer share, sell pressure, the +10 baseline and the floors above). The historical analog section is hidden too: memecoin and project case histories say nothing about a fiat-backed stablecoin. A non-zero transfer fee still counts. PYUSD moves from CRITICAL 100 to LOW 0.
+
+**Stablecoins detected from CoinGecko data.** Beyond that fallback list, `lib/stablecoins.js` recognises a stablecoin with no hand-made list: the mint must be linked to a CoinGecko coin (`coingecko_coin_id` from the on-chain token info), that coin must be in a CoinGecko stablecoin category (*USD Stablecoin* or *EUR Stablecoin*), its CoinGecko price (`/simple/price`, USD or EUR) must be within 2% of 1, and the Jupiter exit check must not fail (no *no sell route*, no honeypot flag). Such a token gets the same treatment as PYUSD: issuer controls and treasury concentration are a 0-point note, analogs are hidden, and real problems still count (exit cost, thin Solana liquidity or volume, transfer tax). If CoinGecko does not list the coin as *Fiat-backed* (or lists it as a *Synthetic Dollar*), a short note says its backing isn't cash in a bank. Off its peg by more than 2%, a stablecoin, listed or not, loses the exception and gets a depeg finding. A token that only borrows a stablecoin name or symbol has no such CoinGecko link and is scored normally. Examples (live, Dec 2026): USD1, USDS, USDe, USX and EURCV moved from CRITICAL to LOW; USDP is MEDIUM because its Solana pool holds $29 and an exit loses about half; FDUSD stays CRITICAL because Jupiter can buy it but finds no route to sell it back.
 
 **Age.** Age is the earlier of the oldest top pool and the first point of CoinGecko's holders chart. The chart is bucketed weekly and starts in October 2024, so it is only used when it is more than 7 days older than the first pool; for older tokens the age is shown as a lower bound (e.g. “2.2 years+”).
 
@@ -403,7 +405,8 @@ lib/
   analogs.js            historical case library: sources, EN/ID narrative, outcome basis
   analog-profiles.js    GENERATED feature profiles (CoinGecko API + Solana RPC) — do not edit
   lockers.js            known locker / vesting program ids with official sources
-  issuers.js            official stablecoin issuers (USDC, EURC, USDT, PYUSD, USDG) with sources
+  issuers.js            official stablecoin issuers (USDC, EURC, USDT, PYUSD, USDG) with sources (fallback list)
+  stablecoins.js        stablecoin detection from CoinGecko category + peg, exception rules
 scripts/
   build-analogs.mjs     regenerates lib/analog-profiles.js from real data
   build-demo.mjs        regenerates the instant-demo snapshots in public/demo/
@@ -457,7 +460,7 @@ The risk score is guarded by offline tests built on Node's own test runner (`nod
 npm test
 ```
 
-**How it works.** Each file in `test/fixtures/` is a snapshot of one token: every raw API response the real pipeline needed (CoinGecko, Solana RPC, Jupiter), plus the snapshot date (`snapshotAt`). During the test, `fetch` is answered from the fixture and `Date.now()` is frozen at the snapshot time, so the actual code in `lib/` and the Blink handler run exactly as in production, with no network access and no API key. The set covers fixed tokens (CARDS, BB84, P=NIS, QI, STONK, PYUSD, USDC, BONK, JUP) plus about 20 random tokens from CoinGecko's `trending_pools` and `new_pools`.
+**How it works.** Each file in `test/fixtures/` is a snapshot of one token: every raw API response the real pipeline needed (CoinGecko, Solana RPC, Jupiter), plus the snapshot date (`snapshotAt`). During the test, `fetch` is answered from the fixture and `Date.now()` is frozen at the snapshot time, so the actual code in `lib/` and the Blink handler run exactly as in production, with no network access and no API key. The set covers fixed tokens (CARDS, BB84, P=NIS, QI, STONK, BONK, JUP and the stablecoins PYUSD, USDC, USDT, USD1, USDS, USDP, FDUSD, USDe, USX, EURCV) plus about 20 random tokens from CoinGecko's `trending_pools` and `new_pools`. `npm run fixtures -- --only USDS,USDe` re-records just those fixed tokens and keeps the rest.
 
 The tests check general rules, not exact numbers:
 
@@ -466,7 +469,9 @@ The tests check general rules, not exact numbers:
 | Pool < 24 h old and price up > 300% in 24 h → at least MEDIUM | fixtures that match |
 | Price down > 40% in 24 h and liquidity < $100K → at least MEDIUM | fixtures that match |
 | Analog #1 is RUG / DUMP → never LOW without a ⚠️ caution (report and Blink, EN + ID) | fixtures that match |
-| Official issuer → LOW, no “honeypot” anywhere, no sell pressure, no analogs | USDC, PYUSD, … |
+| Stablecoins (listed or detected via CoinGecko category + peg) → issuer controls add 0 points, LOW unless a real problem, no “honeypot”, no sell pressure, no analogs | 10 stablecoin fixtures |
+| Same stablecoins off their peg (> 2%) → no exception, depeg finding (EN + ID) | 10 stablecoin fixtures, price varied in memory |
+| A token renamed “USDC” without a CoinGecko stablecoin link → same score as before | every non-stablecoin fixture |
 | Honeypot or no sell route → at least HIGH and no swap in the Blink (official issuers: honeypot flag stays an issuer note, LOW) | fixtures that match + every fixture re-scored with the flag switched on in memory |
 | Sell/buy ratio ≤ 10×, never from a zero side | every fixture with sell pressure |
 | Program label matches the owner of the mint account | every fixture |
