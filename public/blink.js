@@ -36,7 +36,13 @@ if (!I18N[lang]) lang = 'en';
 const T = (k) => I18N[lang][k] ?? I18N.en[k] ?? k;
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+// Links and images from data: https only (or this site's own origin / a same-site path). Anything else (javascript:, data:, http: elsewhere) is dropped.
+const safeUrl = (u) => {
+  if (typeof u !== 'string' || !u) return '';
+  if (/^\/(?!\/)/.test(u)) return u;
+  try { const x = new URL(u); return x.protocol === 'https:' || x.origin === location.origin ? x.href : ''; } catch { return ''; }
+};
 const short = (a) => `${String(a).slice(0, 4)}…${String(a).slice(-4)}`;
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58encode(bytes) {
@@ -113,7 +119,7 @@ function fail(msg) {
 function render() {
   $('blink').classList.remove('hidden');
   $('blinkHost').textContent = location.host;
-  $('blinkIcon').src = action.icon;
+  $('blinkIcon').src = safeUrl(action.icon) || '/api/card';
   // title with the risk number counting up from 0 (e.g. "🔴 TRUMP: risk 52/100 (HIGH)"); the text is complete at once
   const tm = String(action.title || '').match(/^(.*?)(\d+)(\/100.*)$/s);
   if (tm) {
@@ -147,7 +153,8 @@ function render() {
   };
   $('blinkActions').innerHTML = list.map((a, i) => {
     if (a.type === 'external-link') {
-      return `<a class="btn ghost blink-btn" href="${esc(new URL(a.href, actionUrl).href)}" target="_blank" rel="noopener">${esc(a.label)} ↗</a>`;
+      const href = safeUrl(new URL(a.href, actionUrl).href);
+      return href ? `<a class="btn ghost blink-btn" href="${esc(href)}" target="_blank" rel="noopener">${esc(a.label)} ↗</a>` : '';
     }
     const inputs = (a.parameters || []).map(paramHtml).join('');
     return `<div class="blink-act">${inputs}<button class="btn primary blink-btn" data-act="${i}" ${action.disabled ? 'disabled' : ''}>${esc(a.label)}</button></div>`;
@@ -216,11 +223,11 @@ async function execute(a, btn) {
     const r = await fetch(target, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account: session.address }) });
     const j = await safeJson(r);
     if (!r.ok) throw new Error(j.message || j.error || T('serverErr'));
-    if (j.type === 'external-link' && j.externalLink) { window.open(j.externalLink, '_blank', 'noopener'); return; }
+    if (j.type === 'external-link' && safeUrl(j.externalLink)) { window.open(safeUrl(j.externalLink), '_blank', 'noopener'); return; }
     if (!j.transaction) throw new Error(j.message || T('serverErr'));
     $('blinkMsg').textContent = T('approve');
     const sig = await signAndSend(j.transaction);
-    $('blinkMsg').innerHTML = `${T('done')} <a target="_blank" rel="noopener" href="https://solscan.io/tx/${sig}">${short(String(sig))}</a>${j.message ? ` — ${esc(j.message)}` : ''}`;
+    $('blinkMsg').innerHTML = `${T('done')} <a target="_blank" rel="noopener" href="https://solscan.io/tx/${encodeURIComponent(sig)}">${esc(short(String(sig)))}</a>${j.message ? ` — ${esc(j.message)}` : ''}`;
     // If the user filled a mint address in the generic Blink, switch to that token's Blink.
     const filled = target.searchParams.get('address');
     if (filled && !actionUrl.searchParams.get('address')) {

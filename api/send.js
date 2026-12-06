@@ -1,9 +1,12 @@
 // POST /api/send { transaction: base64 } -> relays a wallet-signed tx to Solana (for wallets that only support signTransaction)
 import { RPC_URL } from '../lib/solana.js';
-import { send, readBody } from '../lib/http.js';
+import { send, readBody, query, param } from '../lib/http.js';
+import { rateLimit } from '../lib/ratelimit.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return send(res, 405, { error: 'Method not allowed' });
+  const limited = rateLimit(req, param(query(req).lang) === 'id' ? 'id' : 'en');
+  if (limited) return send(res, 429, { error: limited.message, code: 'rate_limited' }, { 'Retry-After': String(limited.retryAfter) });
   try {
     const { transaction } = await readBody(req);
     if (!transaction || typeof transaction !== 'string' || transaction.length > 2000) return send(res, 400, { error: 'Invalid transaction' });

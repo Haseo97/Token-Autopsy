@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "node dev-server.mjs",
-    "test": "node --test test/score.test.mjs",
+    "test": "node --test test/score.test.mjs test/security.test.mjs",
     "fixtures": "node scripts/build-fixtures.mjs",
     "stable-peers": "node scripts/build-stable-peers.mjs"
   },

@@ -3,7 +3,8 @@
 // POST /api/actions/autopsy?address=<mint>                  -> unsigned Memo tx that records the autopsy on-chain
 import { autopsy, memoFor } from '../../lib/autopsy.js';
 import { buildMemoTx, isValidAddress } from '../../lib/solana.js';
-import { ACTION_HEADERS, send, baseUrl, readBody, query } from '../../lib/http.js';
+import { ACTION_HEADERS, send, baseUrl, readBody, query, param } from '../../lib/http.js';
+import { rateLimit } from '../../lib/ratelimit.js';
 import { swapPolicy, swapPolicyText, SWAP_AMOUNTS_SOL, SWAP_MIN_SOL, SWAP_MAX_SOL } from '../../lib/swappolicy.js';
 
 const EMOJI = { LOW: '🟢', MEDIUM: '🟡', HIGH: '🟠', CRITICAL: '🔴' };
@@ -12,13 +13,19 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204, ACTION_HEADERS); return res.end(); }
   const base = baseUrl(req);
   const q = query(req);
-  const address = q.address;
-  const lang = q.lang === 'id' ? 'id' : 'en';
+  const address = param(q.address).trim();
+  const lang = param(q.lang) === 'id' ? 'id' : 'en';
   const t = (id, en) => (lang === 'id' ? id : en);
+  // A mint that is present but invalid is refused before any API call (no address = the generic "paste a mint" Blink).
+  if (address && !isValidAddress(address)) return send(res, 400, { message: t('Mint address tidak valid', 'Invalid mint address') }, ACTION_HEADERS);
+  if (address) {
+    const limited = rateLimit(req, lang);
+    if (limited) return send(res, 429, { message: limited.message }, { ...ACTION_HEADERS, 'Retry-After': String(limited.retryAfter) });
+  }
 
   try {
     if (req.method === 'GET') {
-      if (!address || !isValidAddress(address)) {
+      if (!address) {
         return send(res, 200, {
           type: 'action',
           icon: `${base}/api/card`,

@@ -141,7 +141,13 @@ const usd = (v) => {
 };
 const pct = (v, d = 1) => (v === null || v === undefined ? 'n/a' : `${Number(v).toFixed(d)}%`);
 const short = (a) => `${String(a).slice(0, 4)}…${String(a).slice(-4)}`;
-const esc = (s) => String(s ?? '').replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
+// Links and images from data: https only (or this site's own origin / a same-site path). Anything else (javascript:, data:, http: elsewhere) is dropped.
+const safeUrl = (u) => {
+  if (typeof u !== 'string' || !u) return '';
+  if (/^\/(?!\/)/.test(u)) return u;
+  try { const x = new URL(u); return x.protocol === 'https:' || x.origin === location.origin ? x.href : ''; } catch { return ''; }
+};
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 function b58encode(bytes) {
   let n = 0n;
@@ -273,7 +279,7 @@ function render(r) {
   $('result').classList.remove('hidden');
   if (r.analogLibrary) LIB = r.analogLibrary;
   fillHow();
-  $('tImg').src = r.token.image || '/api/card';
+  $('tImg').src = safeUrl(r.token.image) || '/api/card';
   $('tName').textContent = `${r.token.name || '?'} (${r.token.symbol || '?'})`;
   $('tAddr').textContent = r.address;
   $('summary').textContent = r.summary;
@@ -320,8 +326,8 @@ function render(r) {
       <div class="lesson">💡 ${esc(a.lesson)}</div>
       ${a.launchLabel && a.launch !== 'any' ? `<div class="scale">🚀 ${T('launchLine')}: ${esc(a.symbol)} — ${esc(a.launchLabel)} · ${T('thisToken')} — ${esc(r.launch?.label || '?')}</div>` : ''}
       ${a.scale ? `<div class="scale">📏 ${esc(a.scale.text)}</div>` : ''}
-      ${a.sources?.length ? `<details class="sources small"><summary>${T('srcList')} (${a.sources.length})</summary><ul>${a.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(new URL(s.url).hostname.replace(/^www\./, ''))}</a> — <i>“${esc(s.quote)}”</i></li>`).join('')}</ul></details>` : ''}
-      ${nowTxt ? `<div class="now">${nowTxt}${a.address ? ` · <a href="https://www.geckoterminal.com/solana/tokens/${a.address}" target="_blank">${T('chart')}</a>` : ''}</div>` : ''}
+      ${a.sources?.length ? `<details class="sources small"><summary>${T('srcList')} (${a.sources.length})</summary><ul>${a.sources.filter((s) => safeUrl(s.url)).map((s) => `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">${esc(new URL(s.url).hostname.replace(/^www\./, ''))}</a> — <i>“${esc(s.quote)}”</i></li>`).join('')}</ul></details>` : ''}
+      ${nowTxt ? `<div class="now">${nowTxt}${a.address ? ` · <a href="https://www.geckoterminal.com/solana/tokens/${encodeURIComponent(a.address)}" target="_blank" rel="noopener">${T('chart')}</a>` : ''}</div>` : ''}
     </div>`;
   }).join('');
 
@@ -343,7 +349,7 @@ function render(r) {
     <div>${T('devHold')}<b>${pct(r.holders.devPct)}</b></div>
     <div>${T('lpPool')}<b>${pct(r.holders.lpPct)}</b></div>`;
   $('holdersTbl').innerHTML = r.holders.top.length
-    ? r.holders.top.map((h) => `<tr><td>#${h.rank}</td><td><a href="https://solscan.io/account/${h.address}" target="_blank"><code>${short(h.address)}</code></a> ${h.label ? `<span class="tag">${esc(h.label)}</span>` : ''} ${h.kind === 'program' ? '<span class="tag prog">program</span>' : ''} ${(r.sellPressure?.topHolderSellers || []).some((s) => s.address === h.address) ? `<span class="tag sold">${T('spSoldTag')}</span>` : ''}</td><td>${pct(h.pct, 2)}</td></tr>`).join('')
+    ? r.holders.top.map((h) => `<tr><td>#${esc(h.rank)}</td><td><a href="https://solscan.io/account/${encodeURIComponent(h.address)}" target="_blank" rel="noopener"><code>${esc(short(h.address))}</code></a> ${h.label ? `<span class="tag">${esc(h.label)}</span>` : ''} ${h.kind === 'program' ? '<span class="tag prog">program</span>' : ''} ${(r.sellPressure?.topHolderSellers || []).some((s) => s.address === h.address) ? `<span class="tag sold">${T('spSoldTag')}</span>` : ''}</td><td>${pct(h.pct, 2)}</td></tr>`).join('')
     : `<tr><td class="muted">${T('noHolders')}</td></tr>`;
 
   const m = r.metrics;
@@ -363,17 +369,17 @@ function render(r) {
 
   const g = r.gt;
   $('gtBox').innerHTML = `<div class="gtbig">${g.score !== null ? g.score.toFixed(1) : 'n/a'}<span class="muted small"> /100 ${g.verified ? T('verified') : ''}</span></div>
-    ${Object.entries(g.details || {}).map(([k, v]) => `<div class="gtrow"><span>${k}</span><div class="bar"><i style="width:${v}%"></i></div><span>${Math.round(v)}</span></div>`).join('')}
+    ${Object.entries(g.details || {}).map(([k, v]) => `<div class="gtrow"><span>${esc(k)}</span><div class="bar"><i style="width:${Number(v) || 0}%"></i></div><span>${Math.round(Number(v) || 0)}</span></div>`).join('')}
     ${r.issuer ? '' : `<div class="muted small">${T('honeypot')}: ${esc(g.honeypot)}</div>`}`;
 
   const o = r.onchain || {};
   $('onchainBox').innerHTML = o.isMint ? `
     <div>${T('launchVenue')}<b>${esc(r.launch?.label || '—')}</b></div>
-    ${r.issuer ? `<div>${T('issuerRow')}<b style="color:#8ec5ff">${esc(r.issuer.issuer)} · <a href="${esc(r.issuer.source)}" target="_blank" rel="noopener">${esc(r.issuer.symbol)}</a></b></div>` : ''}
+    ${r.issuer ? `<div>${T('issuerRow')}<b style="color:#8ec5ff">${esc(r.issuer.issuer)} · <a href="${esc(safeUrl(r.issuer.source))}" target="_blank" rel="noopener">${esc(r.issuer.symbol)}</a></b></div>` : ''}
     <div>${T('program')}<b>${esc(o.program)}</b></div>
     <div>${T('slot')}<b>${o.slot?.toLocaleString('en-US') ?? '-'}</b></div>
-    <div>${T('mintAuth')}<b style="color:${o.mintAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.mintAuthority ? short(o.mintAuthority) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
-    <div>${T('freezeAuth')}<b style="color:${o.freezeAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.freezeAuthority ? short(o.freezeAuthority) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
+    <div>${T('mintAuth')}<b style="color:${o.mintAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.mintAuthority ? esc(short(o.mintAuthority)) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
+    <div>${T('freezeAuth')}<b style="color:${o.freezeAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.freezeAuthority ? esc(short(o.freezeAuthority)) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
     <div>${T('exts')}<b>${o.extensions?.length ? esc(o.extensions.join(', ')) : '—'}</b></div>
     <div>${T('supply')}<b>${(Number(o.supply) / 10 ** o.decimals).toLocaleString('en-US', { maximumFractionDigits: 0 })}</b></div>`
     : `<div class="muted">${T('cantRead')} (${esc(o.error || 'not a mint')}).</div>`;
@@ -426,7 +432,7 @@ function renderSellPressure(r) {
   const hs = sp.topHolderSellers || [];
   box.innerHTML = `${notes(L.top)}${row(sp.h1, T('spH1'), 'h1')}${row(sp.h6, T('spH6'), 'h6')}
     <div class="sp-holders"><b>${T('spHolders')}</b>${hs.length
-      ? `<ul>${hs.slice(0, 5).map((h) => `<li><a href="https://solscan.io/account/${h.address}" target="_blank">#${h.rank} <code>${short(h.address)}</code></a> — ${usd(h.soldUsd)} (${h.sells}×)</li>`).join('')}</ul>`
+      ? `<ul>${hs.slice(0, 5).map((h) => `<li><a href="https://solscan.io/account/${encodeURIComponent(h.address)}" target="_blank" rel="noopener">#${esc(h.rank)} <code>${esc(short(h.address))}</code></a> — ${usd(h.soldUsd)} (${Number(h.sells)}×)</li>`).join('')}</ul>`
       : `<p class="muted small">${T('spNoHolderSells')}</p>`}
       ${sp.developerSold ? `<p class="bad small">⚠️ ${T('spDev')}: ${usd(sp.developerSold.usd)}</p>` : ''}</div>
     <p class="muted small">${T('spSource').replace('{pool}', esc(sp.pool?.name || '?'))}</p>`;
@@ -585,7 +591,7 @@ $('attestBtn').onclick = async () => {
     if (!r.ok) throw new Error(j.message || j.error || T('serverErr'));
     $('attestMsg').textContent = T('approve');
     const sig = await signAndSend(j.transaction);
-    $('attestMsg').innerHTML = `${T('recorded')} <a target="_blank" href="https://solscan.io/tx/${sig}">${short(String(sig))}</a> — memo: <code>${esc(j.memo)}</code>`;
+    $('attestMsg').innerHTML = `${T('recorded')} <a target="_blank" rel="noopener" href="https://solscan.io/tx/${encodeURIComponent(sig)}">${esc(short(String(sig)))}</a> — memo: <code>${esc(j.memo)}</code>`;
     setTimeout(loadHistory, 4000);
   } catch (e) {
     $('attestMsg').textContent = `❌ ${errMsg(e)}`;
@@ -600,7 +606,7 @@ async function loadHistory() {
   if (!r?.items) return;
   $('historySec').classList.remove('hidden');
   $('history').innerHTML = r.items.length
-    ? r.items.map((i) => `<li><a target="_blank" href="https://solscan.io/tx/${i.signature}">${i.time?.slice(0, 16).replace('T', ' ') ?? ''}</a> — <code>${esc(i.memo)}</code></li>`).join('')
+    ? r.items.map((i) => `<li><a target="_blank" rel="noopener" href="https://solscan.io/tx/${encodeURIComponent(i.signature)}">${esc(i.time?.slice(0, 16).replace('T', ' ') ?? '')}</a> — <code>${esc(i.memo)}</code></li>`).join('')
     : `<li class="muted">${T('noHistory')}</li>`;
 }
 

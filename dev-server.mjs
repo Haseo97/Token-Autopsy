@@ -16,9 +16,14 @@ for (const f of ['.env.local', '.env']) {
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 const PORT = Number(process.env.PORT || 3000);
+// vercel.json "headers" rules, so local responses carry the same headers as production (sources here are plain regexes)
+const VERCEL_HEADERS = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8')).headers || [];
+const headerRules = VERCEL_HEADERS.map((r) => ({ re: new RegExp(`^${r.source}$`), headers: r.headers }));
+const applyHeaders = (res, pathname) => { for (const r of headerRules) if (r.re.test(pathname)) for (const h of r.headers) res.setHeader(h.key, h.value); };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
+  applyHeaders(res, url.pathname);
   try {
     if (url.pathname.startsWith('/api/')) {
       const file = path.join(root, url.pathname + '.js');

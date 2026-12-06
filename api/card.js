@@ -1,7 +1,8 @@
 // GET /api/card?s=72&l=TINGGI&sym=XYZ&a=LIBRA%2084%25&o=rug  -> SVG share/Blink card
 import { send } from '../lib/http.js';
 
-const esc = (s = '') => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c])).slice(0, 40);
+// truncate first, then escape: slicing after escaping could cut "&lt;" in half and break the SVG
+const esc = (s = '') => String(s).slice(0, 40).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' }[c]));
 const COLOR = { LOW: '#22c55e', MEDIUM: '#eab308', HIGH: '#f97316', CRITICAL: '#ef4444', RENDAH: '#22c55e', SEDANG: '#eab308', TINGGI: '#f97316', KRITIS: '#ef4444' };
 // Neutral outcome words (no PUMPED / RUGGED hype).
 const OUT = {
