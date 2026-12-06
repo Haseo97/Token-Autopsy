@@ -116,7 +116,7 @@ describe('analog #1 is RUG / DUMP → never LOW without a caution', () => {
 });
 
 // ------------------------------------------------------------------ 4. official issuers
-describe('stablecoins (listed issuers + detected via CoinGecko) → issuer controls never add points; LOW unless a real problem; no "honeypot", no sell pressure, no analogs', () => {
+describe('stablecoins (listed issuers + detected via CoinGecko) → issuer controls never add points; LOW unless a real problem; at most HIGH; no "honeypot", no sell pressure, no historical analogs', () => {
   // real problems that still count for a stablecoin: exit check, liquidity / volume on Solana, transfer tax, depeg
   const REAL = /exit|route|Jupiter|Liquidity only|Liquidity \$|volume|transfer tax|Off its peg/i;
   eachMatching((c) => c.en.issuer,
@@ -126,17 +126,20 @@ describe('stablecoins (listed issuers + detected via CoinGecko) → issuer contr
       if (!pos.length) assert.equal(c.en.risk.levelKey, 'LOW', `no real problem but ${c.en.risk.value} ${c.en.risk.levelKey}`);
       assert.doesNotMatch(visibleText(c), /honeypot/i);
       assert.ok(!c.en.sellPressure || c.en.sellPressure.skipped, 'sell pressure was computed');
-      assert.equal(c.en.analogs.length, 0, 'analogs are shown');
+      // no historical analogs; the only card allowed is the same-exit-pattern peer when Jupiter can't sell it back
+      if (c.en.exit?.status === 'no_sell_route') assert.ok(c.en.analogs.length <= 1 && c.en.analogs.every((a) => a.peer), 'historical analogs are shown');
+      else assert.equal(c.en.analogs.length, 0, 'analogs are shown');
+      assert.notEqual(c.en.risk.levelKey, 'CRITICAL', `stablecoin with the exception is CRITICAL (${c.en.risk.value})`);
     },
     'official issuer');
 });
 
 // ------------------------------------------------------------------ 5. honeypot / no sell route
 const unsellable = (r) => r.gt?.honeypot === 'yes' || r.exit?.status === 'no_sell_route';
-describe('honeypot or no sell route → at least HIGH and swap hidden', () => {
+describe('honeypot or no sell route → at least HIGH and swap hidden (stablecoins with the exception: swap hidden, level from rule f)', () => {
   eachMatching((c) => unsellable(c.en),
     (c) => {
-      assert.ok(atLeast(c.en, 'HIGH'), `got ${c.en.risk.value} ${c.en.risk.levelKey} (honeypot=${c.en.gt?.honeypot}, exit=${c.en.exit?.status})`);
+      if (!c.en.issuer) assert.ok(atLeast(c.en, 'HIGH'), `got ${c.en.risk.value} ${c.en.risk.levelKey} (honeypot=${c.en.gt?.honeypot}, exit=${c.en.exit?.status})`);
       assert.equal(swapPolicy(c.en).allowed, false);
       assert.ok(!hasSwap(c.blinkEn) && !hasSwap(c.blinkId), 'the Blink still offers a swap');
     },
@@ -155,6 +158,12 @@ describe('counterfactual: same tokens flagged as honeypot / without a sell route
         if (variant === 'honeypot' && c.en.issuer && !c.en.issuer.auto) assert.equal(swapPolicy(r).allowed, true, 'issuer: swap hidden by the honeypot flag');
         else assert.equal(swapPolicy(r).allowed, false, `${variant}: swap allowed`);
       }
+      if (c.en.issuer) {
+        // stablecoins with the exception: a failed exit check is its own finding and keeps the exception (rule f)
+        const N = c.cf.no_sell_route;
+        assert.notEqual(N.levelKey, 'CRITICAL', `stablecoin + no sell route: ${N.value} CRITICAL`);
+        assert.doesNotMatch(N.factors.map((f) => `${f.title} ${f.human}`).join(' '), /honeypot/i);
+      }
       if (c.en.issuer && !c.en.issuer.auto) {
         // listed official issuers: the honeypot flag becomes an issuer note, never a score or the word "honeypot" (rule 4)
         const S = c.cf.honeypot;
@@ -163,6 +172,7 @@ describe('counterfactual: same tokens flagged as honeypot / without a sell route
         return;
       }
       for (const [variant, S] of Object.entries(c.cf)) {
+        if (variant === 'no_sell_route' && c.en.issuer) continue; // auto-detected stablecoin: checked above
         assert.ok(LEVEL[S.levelKey] >= LEVEL.HIGH, `${variant}: score ${S.value} ${S.levelKey} (should be at least HIGH)`);
       }
     });
@@ -316,13 +326,12 @@ const variant = (c, patch, lang = 'en') => {
   return { G, S };
 };
 
-describe('a) stablecoin in a CoinGecko stablecoin category, on its peg, sellable → exception: LOW (unless a real problem) and no analogs', () => {
+describe('a) stablecoin in a CoinGecko stablecoin category, on its peg, no honeypot flag → exception (even if the exit check fails): LOW unless a real problem, no historical analogs', () => {
   eachMatching((c) => c.F?.stable?.peg && c.F.stable.onPeg,
     (c) => {
-      const failed = c.en.gt?.honeypot === 'yes' || c.en.exit?.status === 'no_sell_route';
-      if (failed) { assert.equal(c.en.issuer, null, 'exit check failed but the exception was applied'); return; }
+      if (c.en.gt?.honeypot === 'yes') { assert.equal(c.en.issuer, null, 'honeypot flag but the exception was applied'); return; }
       assert.ok(c.en.issuer, 'stablecoin on peg did not get the exception');
-      assert.equal(c.en.analogs.length, 0);
+      assert.ok(c.en.analogs.every((a) => a.peer), 'historical analogs shown');
       if (!c.en.risk.factors.some((x) => x.points > 0)) assert.equal(c.en.risk.levelKey, 'LOW');
       for (const x of c.en.risk.factors.filter((y) => y.points > 0)) assert.match(x.title, REALP);
       if (c.en.issuer.backing !== 'fiat') assert.ok(c.en.risk.factors.some((x) => /Synthetic stablecoin|Backing not listed as fiat/.test(x.title)), 'missing backing note');
@@ -359,7 +368,7 @@ describe('c) a fake "USDC" whose mint is not linked to a CoinGecko stablecoin �
 
 // ------------------------------------------------------------------ stablecoin that Jupiter can buy but not sell back
 describe('d) stablecoin whose exit check fails (no sell route) → exactly one same-exit-pattern peer card, never memecoin analogs', () => {
-  eachMatching((c) => c.F?.stable && !c.en.issuer && c.en.exit?.status === 'no_sell_route',
+  eachMatching((c) => c.F?.stable && c.en.exit?.status === 'no_sell_route',
     (c) => {
       for (const r of [c.en, c.id]) {
         assert.equal(r.analogs.length, 1, `${r.analogs.length} cards`);
@@ -410,4 +419,52 @@ describe('e) peg currency comes only from CoinGecko "<CODE> Stablecoin" categori
   eachMatching((c) => c.en.issuer && !c.en.issuer.auto,
     (c) => assert.ok(!c.en.risk.factors.some((x) => /Synthetic stablecoin|Backing not listed as fiat/.test(x.title)), 'listed issuer got a backing note'),
     'listed issuer');
+});
+
+// ------------------------------------------------------------------ failed exit check on a stablecoin with the exception
+const AUTH = /^(Mint authority|Freeze authority|Permanent delegate|Transfer hook)|^(Mint|Freeze) authority/i;
+const failedExitChecks = (r, lang) => {
+  assert.notEqual(r.risk.levelKey, 'CRITICAL', `${r.risk.value} CRITICAL`);
+  assert.ok(r.risk.value <= 74, `score ${r.risk.value} above HIGH`);
+  for (const x of r.risk.factors.filter((y) => AUTH.test(y.title))) assert.equal(x.points, 0, `${x.title} adds ${x.points}`);
+  const note = r.risk.factors.find((x) => x.points === 0 && (lang === 'id' ? /Sulit keluar lewat DEX Solana/ : /Hard to exit on Solana DEXs/).test(x.title));
+  assert.ok(note, 'missing the hard-exit note');
+  assert.match(note.human, lang === 'id' ? /menebus lewat penerbit atau exchange terpusat/ : /redeem through the issuer or a centralized exchange/);
+  assert.doesNotMatch(r.risk.factors.map((x) => `${x.title} ${x.human}`).join(' '), /honeypot/i);
+};
+describe('f) stablecoin with the exception whose exit check fails → keeps the exception, not CRITICAL, authorities 0 points, at most HIGH, hard-exit note (EN + ID)', () => {
+  eachMatching((c) => c.en.issuer && ['no_sell_route', 'no_buy_route'].includes(c.en.exit?.status),
+    (c) => { assert.ok(c.en.issuer); failedExitChecks(c.en, 'en'); failedExitChecks(c.id, 'id'); },
+    'stablecoin with a failed exit check');
+  eachMatching((c) => c.F?.stable && c.en.issuer,
+    (c) => {
+      for (const recentSells of [null, { count: 0, usd: 0, pool: null }, { count: 4, usd: 900, pool: 'X / USDC' }]) {
+        for (const lang of ['en', 'id']) {
+          const G = { ...c.F, recentSells, exit: { ...(c.F.exit || { amountUsd: 100 }), status: 'no_sell_route' } };
+          const S = applyFloors(score(G, c.en.onchain, lang), G, [], lang);
+          assert.ok(G.issuer, 'exception removed by a failed exit check');
+          failedExitChecks({ risk: S }, lang);
+        }
+      }
+    },
+    'stablecoin with the exception (exit varied in memory)');
+});
+
+describe('g) no Jupiter sell route but CoinGecko trades show sells in 24h → softer label, fewer points, never "honeypot"', () => {
+  eachMatching((c) => c.F,
+    (c) => {
+      const ex = { ...(c.F.exit || { amountUsd: 100 }), status: 'no_sell_route' };
+      const none = score({ ...c.F, exit: ex, recentSells: { count: 0, usd: 0, pool: null } }, c.en.onchain, 'en');
+      const some = score({ ...c.F, exit: ex, recentSells: { count: 3, usd: 250, pool: 'X / USDC' } }, c.en.onchain, 'en');
+      const someId = score({ ...c.F, exit: ex, recentSells: { count: 3, usd: 250, pool: 'X / USDC' } }, c.en.onchain, 'id');
+      const a = none.factors.find((x) => x.title === 'No route to sell');
+      const b = some.factors.find((x) => x.title === "Jupiter can't route a sell right now; recent sells exist in the pool");
+      if (!a) return; // pump.fun bonding-curve wording is its own rule
+      assert.ok(b, 'missing the recent-sells label');
+      assert.ok(b.points < a.points, `recent sells ${b.points} >= no sells ${a.points}`);
+      assert.doesNotMatch(`${b.title} ${b.human}`, /honeypot/i);
+      assert.ok(!some.factors.some((x) => /No route to sell/.test(x.title)), 'both labels shown');
+      assert.ok(someId.factors.some((x) => /Jupiter belum bisa merutekan penjualan/.test(x.title)), 'ID label missing');
+    },
+    'fixture');
 });
