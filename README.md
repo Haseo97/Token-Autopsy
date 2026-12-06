@@ -22,7 +22,7 @@ Most pre-swap checkers stop at a list of red flags. Token Autopsy also answers: 
 
 1. **Historical analogs with sources.** Every scan is matched against 26 real Solana cases (LIBRA, HAWK, MELANIA, TRUMP, BONK, WIF, POPCAT, …; plus 3 archetypes) whose numbers are measured from the CoinGecko API and Solana RPC, and each case cites the sources for what happened. → [TRUMP report: closest analog MELANIA, with 4 sources](https://token-autopsy-beta.vercel.app/?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en)
 2. **Catches what a flag list misses.** On CARDS, 54.5% of the supply sits in one program address that isn't a known locker or vesting contract, so it can't be assumed locked and the score is held at least at MEDIUM. → [CARDS report](https://token-autopsy-beta.vercel.app/?address=CARDSccUMFKoPRZxt5vt3ksUbxEFEcnZ3H2pd3dKxYjp&lang=en)
-3. **Risk-gated swap in a Blink.** HIGH and CRITICAL tokens need a ticked risk confirmation before the Jupiter swap, honeypots and tokens with no sell route get no swap button, and Token Autopsy adds no platform fee. → [TRUMP Blink (HIGH risk)](https://token-autopsy-beta.vercel.app/blink?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en) · [on-chain proof of a swap made from it](docs/swap-onchain.png)
+3. **Risk-gated swap in a Blink.** HIGH and CRITICAL tokens need a ticked risk confirmation before the Jupiter swap, honeypots and tokens with no sell route get no swap button, and Token Autopsy adds no platform fee. → [TRUMP Blink (HIGH risk)](https://token-autopsy-beta.vercel.app/blink?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en) · [on-chain proof of a swap made from it](https://explorer.solana.com/tx/5XsFhQyyC57rP1CZtDL9oM2KN3WExskUznKJQpZ8EdteYEnhcbndVhEZFR8tjnPSuaYR7neCu7hE2KBkUK8kihug)
 4. **Tested, not tuned.** `npm test` replays frozen API responses for 43 real tokens (23 fixed, including 16 stablecoins, and 20 random from CoinGecko trending and new pools) offline, without an API key. Its 492 tests check general rules rather than exact scores: risk floors, stablecoins (detection, depeg, fake look-alikes), unsellable tokens, sell-pressure ratios, program labels and EN/ID text. → [test/score.test.mjs](test/score.test.mjs)
 
 ## Screenshots
@@ -39,13 +39,10 @@ Most pre-swap checkers stop at a list of red flags. Token Autopsy also answers: 
 
 ![Token Autopsy Blink for TRUMP](docs/blink-trump.png)
 
-**On-chain attestation (Memo):** a real autopsy recorded on Solana mainnet from a user's wallet via *Record autopsy on-chain*. The Memo program stores `TokenAutopsy v1 | TRUMP 6p6x…GiPN | risk 52/100 HIGH | analog MELANIA:59% | data: CoinGecko API | 2026-12-05T09:18Z`. [View the transaction on Solana Explorer](https://explorer.solana.com/tx/5WwcXsCVnfUsyWM5ALRiRVjRYEBVHbBd1xLv9KkPK9EmPATw7ixR2k2YhnhuY19iUxm3t23oA85aE3PiZz1c7h1G).
+### On-chain proof
 
-![Token Autopsy memo attestation on Solana Explorer](docs/memo-onchain.png)
-
-**Swap from the Blink (Jupiter):** a real swap made from the TRUMP Blink above, after ticking the HIGH-risk confirmation. Jupiter routed 0.001 SOL into TRUMP (`RouteV2` / `SwapV2` on program `JUP6Lk…aV4`) and the wallet received **+0.076708 TRUMP**, with no platform fee added by Token Autopsy. Status *Success · Finalized*. [View the transaction on Solana Explorer](https://explorer.solana.com/tx/5XsFhQyyC57rP1CZtDL9oM2KN3WExskUznKJQpZ8EdteYEnhcbndVhEZFR8tjnPSuaYR7neCu7hE2KBkUK8kihug).
-
-![Jupiter swap from the Token Autopsy Blink on Solana Explorer](docs/swap-onchain.png)
+- Memo attestation (TRUMP, risk 52/100 HIGH): [View on Solana Explorer](https://explorer.solana.com/tx/5WwcXsCVnfUsyWM5ALRiRVjRYEBVHbBd1xLv9KkPK9EmPATw7ixR2k2YhnhuY19iUxm3t23oA85aE3PiZz1c7h1G)
+- Jupiter swap from the Blink (0.001 SOL → TRUMP, no platform fee): [View on Solana Explorer](https://explorer.solana.com/tx/5XsFhQyyC57rP1CZtDL9oM2KN3WExskUznKJQpZ8EdteYEnhcbndVhEZFR8tjnPSuaYR7neCu7hE2KBkUK8kihug)
 
 ---
 
