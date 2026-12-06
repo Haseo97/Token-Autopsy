@@ -40,6 +40,13 @@ export const FIXED = {
   USDe: 'DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT',
   USX: '6FrrzDk5mQARGc1TDYoyVnSyRdds1t4PbtohCD6p3tgG',
   EURCV: 'DghpMkatCiUsofbTmid3M3kAbDTPqDwKiYHnudXeGG52',
+  EURC: 'HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr',
+  // non-USD/EUR pegs read from CoinGecko "<CODE> Stablecoin" categories; BRZ has no such category (scored normally)
+  VCHF: 'AhhdRu5YZdjVkKR3wbnUDaymVQL2ucjMQ63sZ3LFHsch',
+  tGBP: '2zMqyX4AYCk6mgy5UZ2S7zUaLxwERhK5WjqDzkPPbSpW',
+  XSGD: '71S9cppWipeUEQDFngYwxjoxB6Sz1MUqX72byLsVYJqy',
+  GYEN: 'Crn4x1Y2HUKko7ox2EZMT6N2t2ZyH7eKtwkBGVnhEq1g',
+  BRZ: 'BRZbFNQDcWLfcdHmAkqEVnLHCAWKTRf6eHyEaWdZp3JN',
 };
 const ONLY = arg('only', '') ? arg('only').split(',').map((x) => x.trim()).filter(Boolean) : null;
 if (ONLY) for (const l of ONLY) if (!FIXED[l]) { console.error(`--only: unknown fixed token ${l}`); process.exit(1); }

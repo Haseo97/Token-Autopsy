@@ -27,6 +27,7 @@ const cg = async (p) => {
 };
 const { roundTrip } = await import('../lib/jupiter.js');
 const { clearCache } = await import('../lib/cache.js');
+const { pegOf } = await import('../lib/stablecoins.js');
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
 // ---------------------------------------------------------------- every stablecoin with a Solana mint
@@ -72,7 +73,7 @@ for (const c of exits.filter((x) => x.status === 'no_sell_route')) {
   const pools = (tok?.included || []).filter((x) => x.type === 'pool');
   peers.push({
     id: c.id, symbol: c.symbol, name: c.name, mint: c.mint, buyRoute: c.buyRoute,
-    peg: cats.includes('EUR Stablecoin') ? 'EUR' : cats.includes('USD Stablecoin') ? 'USD' : null,
+    peg: pegOf(cats),
     backing: cats.some((x) => /synthetic|algorithmic|crypto-backed|yield-bearing|delta.neutral/i.test(x)) ? 'synthetic' : cats.some((x) => /fiat-backed/i.test(x)) ? 'fiat' : 'unclassified',
     backingCategory: cats.find((x) => /synthetic|yield-bearing|algorithmic|crypto-backed|fiat-backed/i.test(x)) || null,
     priceUsd: coin?.market_data?.current_price?.usd ?? null,

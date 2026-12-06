@@ -20,7 +20,7 @@ const { autopsy, collect, features, score, applyFloors } = await import('../lib/
 const { clearCache } = await import('../lib/cache.js');
 const { swapPolicy } = await import('../lib/swappolicy.js');
 const { MAX_RATIO } = await import('../lib/sellpressure.js');
-const { stablePeerCards } = await import('../lib/stablecoins.js');
+const { stablePeerCards, pegOf } = await import('../lib/stablecoins.js');
 const PEERS = await import('../lib/stable-peers.js');
 const { default: blinkHandler } = await import('../api/actions/autopsy.js');
 
@@ -385,4 +385,29 @@ describe('d) stablecoin whose exit check fails (no sell route) → exactly one s
       for (const p of STABLE_PEERS.peers) assert.equal(p.buyRoute?.length > 0, true, `${p.symbol}: peer without a buy route`);
     },
     'stablecoin fixture');
+});
+
+// ------------------------------------------------------------------ peg currency from CoinGecko categories
+describe('e) peg currency comes only from CoinGecko "<CODE> Stablecoin" categories', () => {
+  it('reads any fiat code CoinGecko can price, USD/EUR first, nothing without a category', () => {
+    assert.equal(pegOf(['Stablecoins', 'GBP Stablecoin', 'Fiat-backed Stablecoin']), 'GBP');
+    assert.equal(pegOf(['Stablecoins', 'USD Stablecoin', 'Yield-Bearing Stablecoin']), 'USD');
+    assert.equal(pegOf(['Stablecoins', 'EUR Stablecoin']), 'EUR');
+    assert.equal(pegOf(['Stablecoins', 'Fiat-backed Stablecoin']), null, 'no peg category -> not checked');
+    assert.equal(pegOf(['Stablecoins', 'Bridged Stablecoin', 'Algorithmic Stablecoin']), null);
+    assert.equal(pegOf(['Stablecoins', 'GBP Stablecoin', 'CHF Stablecoin']), null, 'two non-USD pegs -> ambiguous');
+  });
+  eachMatching((c) => c.F?.stable && !c.F.stable.peg && !c.F.issuerStatic,
+    (c) => assert.equal(c.en.issuer, null, 'stablecoin without a peg category got the exception'),
+    'stablecoin without a peg category');
+  eachMatching((c) => c.F?.stable?.peg && !['USD', 'EUR'].includes(c.F.stable.peg),
+    (c) => {
+      assert.equal(typeof c.F.stable.price, 'number', `no ${c.F.stable.peg} price from /simple/price`);
+      if (c.F.stable.onPeg) assert.match(c.en.risk.factors.find((x) => /Issuer-controlled stablecoin/.test(x.title))?.human || '', new RegExp(` ${c.F.stable.peg}\\b`));
+      else assert.ok(c.en.risk.factors.some((x) => /Off its peg/.test(x.title)), 'off peg without a depeg finding');
+    },
+    'non-USD/EUR stablecoin');
+  eachMatching((c) => c.en.issuer && !c.en.issuer.auto,
+    (c) => assert.ok(!c.en.risk.factors.some((x) => /Synthetic stablecoin|Backing not listed as fiat/.test(x.title)), 'listed issuer got a backing note'),
+    'listed issuer');
 });
