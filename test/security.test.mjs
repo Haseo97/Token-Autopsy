@@ -287,6 +287,16 @@ describe('3a. /api/actions/swap re-checks the risk gate on the server', () => {
     assert.match(r.json.message, /honeypot/i);
   });
 
+  it('a tokenized stock / commodity with a honeypot flag loses its exception and is refused (403)', async () => {
+    for (const label of ['PAXG', 'NVDAx']) {
+      const fx = fixture(label);
+      const hp = (u, j) => { if (/\/tokens\/[^/]+\/info/.test(u) && j?.data?.attributes) j.data.attributes.is_honeypot = 'yes'; return j; };
+      const r = await withFixture(fx, () => call(swapAction, swapReq(fx.address, { amount: '0.05', confirm: 'yes' })), hp);
+      assert.equal(r.status, 403, label);
+      assert.match(r.json.message, /honeypot/i);
+    }
+  });
+
   it('refuses tokens Jupiter cannot route at all (403)', async () => {
     const fx = fixture('BRZ');
     const r = await withFixture(fx, () => call(swapAction, swapReq(fx.address, { amount: '0.05', confirm: 'yes' })));
@@ -410,4 +420,28 @@ describe('5. security headers (vercel.json)', () => {
     }
     assert.equal(headersFor('/actions.json')['Access-Control-Allow-Origin'], '*');
   });
+});
+
+// ------------------------------------------------------------------ sell-pressure note follows the detected asset class
+describe('UI: the sell-pressure note matches the asset detected from CoinGecko (commodity / stock / stablecoin)', () => {
+  const cases = [
+    ['PAXG', 'en', /PAXG tracks a commodity \(CoinGecko: “Tokenized Gold”\)/],
+    ['XAUt0', 'id', /XAUt0 mengikuti komoditas \(CoinGecko: “Tokenized Gold”\)/],
+    ['NVDAx', 'en', /NVDAx tracks a stock \(CoinGecko: “Tokenized Stocks”\)/],
+    ['TSLAon', 'id', /TSLAon mengikuti saham/],
+    ['PYUSD', 'en', /official stablecoin/],
+  ];
+  for (const [label, lang, want] of cases) {
+    it(`${label} (${lang})`, async () => {
+      const fx = fixture(label);
+      const r = (await withFixture(fx, () => call(autopsyApi, { query: { address: fx.address, lang } }))).json;
+      const env = fakeDom(ORIGIN, `?lang=${lang}`);
+      load(env, 'motion.js'); load(env, 'sp-layout.js'); load(env, 'app.js');
+      env.ctx.__r = r;
+      vm.runInContext(`lang = ${JSON.stringify(lang)}; render(__r)`, env.ctx);
+      const sp = env.writes.filter((w) => w.id === 'spBox' && w.prop === 'innerHTML').pop().value;
+      assert.match(sp, want);
+      if (label !== 'PYUSD') assert.doesNotMatch(sp, /stablecoin/i, 'stablecoin text on a tokenized asset');
+    });
+  }
 });

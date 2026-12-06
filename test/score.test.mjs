@@ -20,7 +20,7 @@ const { autopsy, collect, features, score, applyFloors } = await import('../lib/
 const { clearCache } = await import('../lib/cache.js');
 const { swapPolicy } = await import('../lib/swappolicy.js');
 const { MAX_RATIO } = await import('../lib/sellpressure.js');
-const { stablePeerCards, pegOf } = await import('../lib/stablecoins.js');
+const { stablePeerCards, pegOf, rwaProfile } = await import('../lib/stablecoins.js');
 const PEERS = await import('../lib/stable-peers.js');
 const { default: blinkHandler } = await import('../api/actions/autopsy.js');
 
@@ -356,7 +356,7 @@ describe('b) the same stablecoins off their peg (> 2 %) → no exception, depeg 
 });
 
 describe('c) a fake "USDC" whose mint is not linked to a CoinGecko stablecoin → scored like any token', () => {
-  eachMatching((c) => !c.F?.stable && !c.F?.issuerStatic,
+  eachMatching((c) => !c.F?.stable && !c.F?.issuerStatic && !c.F?.rwa,
     (c) => {
       const base = variant(c, {}).S;
       const { G, S } = variant(c, { symbol: 'USDC', name: 'USD Coin' });
@@ -468,3 +468,41 @@ describe('g) no Jupiter sell route but CoinGecko trades show sells in 24h → so
     },
     'fixture');
 });
+
+// ------------------------------------------------------------------ tokenized commodities / stocks / ETFs
+describe('h) tokenized commodity / stock / ETF (CoinGecko "Tokenized ..." category) → issuer controls 0 points, no memecoin analogs, never CRITICAL', () => {
+  it('rwaProfile reads only CoinGecko tokenized-asset categories', () => {
+    assert.equal(rwaProfile('pax-gold', ['Tokenized Gold', 'Tokenized Commodities'])?.assetClass, 'commodity');
+    assert.equal(rwaProfile('nvidia-xstock', ['Tokenized Stocks', 'xStocks Ecosystem'])?.assetClass, 'stock');
+    assert.equal(rwaProfile('sp500-xstock', ['Tokenized Exchange-Traded Funds (ETFs)'])?.assetClass, 'etf');
+    assert.equal(rwaProfile('wrapped-btc', ['Tokenized BTC', 'Wrapped-Tokens']), null);
+    assert.equal(rwaProfile('x', ['Stock market-themed', 'Meme']), null, 'a stock-themed memecoin is not a tokenized stock');
+    assert.equal(rwaProfile(null, ['Tokenized Stocks']), null, 'no CoinGecko link');
+  });
+  eachMatching((c) => c.F?.rwa && !c.F.stable,
+    (c) => {
+      assert.equal(c.en.issuer?.kind, 'tokenized', 'tokenized asset without the exception');
+      assert.equal(c.en.analogs.length, 0, 'memecoin / project analogs shown');
+      assert.equal(c.en.sellPressure?.skipped, 'tokenized_asset');
+      assert.notEqual(c.en.risk.levelKey, 'CRITICAL');
+      for (const x of c.en.risk.factors.filter((y) => y.points > 0)) assert.match(x.title, REALP, `non-real-problem finding adds points: ${x.title}`);
+      for (const x of c.en.risk.factors.filter((y) => /^(Mint|Freeze) authority|Permanent delegate|Top 10 holders/.test(y.title))) assert.equal(x.points, 0, x.title);
+      assert.ok(c.en.risk.factors.some((x) => /^Tokenized (commodity|stock|ETF): /.test(x.title)), 'EN note missing');
+      assert.ok(c.id.risk.factors.some((x) => /^Aset (komoditas|saham|ETF) tokenisasi: /.test(x.title)), 'ID note missing');
+      // a CoinGecko honeypot flag removes the exception: scored like any token, at least HIGH
+      const G = { ...c.F, honeypot: 'yes' };
+      const S = applyFloors(score(G, c.en.onchain, 'en'), G, [], 'en');
+      assert.equal(G.issuer, null, 'exception kept despite a honeypot flag');
+      assert.ok(LEVEL[S.levelKey] >= LEVEL.HIGH, `honeypot: ${S.value} ${S.levelKey}`);
+    },
+    'tokenized asset');
+  eachMatching((c) => !c.F?.rwa && !c.F?.stable && !c.F?.issuerStatic,
+    (c) => {
+      const base = variant(c, {}).S;
+      const { G, S } = variant(c, { symbol: 'NVDAx', name: 'NVIDIA xStock' });
+      assert.equal(G.issuer, null, 'a tokenized-stock name alone gave the exception');
+      assert.equal(S.value, base.value, 'renaming to NVDAx changed the score');
+    },
+    'non-tokenized fixture');
+});
+

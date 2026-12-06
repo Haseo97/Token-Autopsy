@@ -47,6 +47,12 @@ export const FIXED = {
   XSGD: '71S9cppWipeUEQDFngYwxjoxB6Sz1MUqX72byLsVYJqy',
   GYEN: 'Crn4x1Y2HUKko7ox2EZMT6N2t2ZyH7eKtwkBGVnhEq1g',
   BRZ: 'BRZbFNQDcWLfcdHmAkqEVnLHCAWKTRf6eHyEaWdZp3JN',
+  // tokenized commodities / stocks / ETFs, detected from CoinGecko "Tokenized ..." categories
+  PAXG: '5GgRAEmv8ZxF2PR5hY72Qs5x1bnQ6UK2RbTPoqJ3wSwW',
+  XAUT0: 'AymATz4TCL9sWNEEV9Kvyz45CHVhDZ6kUgjTJPzLpU9P',
+  NVDAX: 'Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh',
+  TSLAON: 'KeGv7bsfR4MheC1CkmnAVceoApjrkvBhHYjWb67ondo',
+  SECZ: '5VzwKkvynPJzcgwhBe7ESEyNgqMbo15yBu7Sehssd9ED',
 };
 const ONLY = arg('only', '') ? arg('only').split(',').map((x) => x.trim()).filter(Boolean) : null;
 if (ONLY) for (const l of ONLY) if (!FIXED[l]) { console.error(`--only: unknown fixed token ${l}`); process.exit(1); }

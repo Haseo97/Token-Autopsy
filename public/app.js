@@ -34,7 +34,7 @@ const I18N = {
     connected: 'Wallet connected', rejected: 'Request was rejected in the wallet.', serverErr: 'Server error. Please try again in a moment.', invalid: 'Invalid Solana mint address.', notFound: 'Token not found on CoinGecko (GeckoTerminal) for Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Documented case',
     noSol: 'Your wallet needs a little SOL (~0.000005) to pay the network fee.',
-    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources', peerCount: 'Solana stablecoins with this exit pattern', peerLib: 'Compared with {n} Solana stablecoins on CoinGecko, Jupiter check {date}', issuerRow: 'Official issuer', issuerCtrl: 'controlled by the official issuer', spSkipStable: 'Not applied: this is an official stablecoin, so buy/sell flow says nothing about rug risk.',
+    launchLine: 'Launch', thisToken: 'this token', launchVenue: 'Launch venue', srcList: 'Sources', peerCount: 'Solana stablecoins with this exit pattern', peerLib: 'Compared with {n} Solana stablecoins on CoinGecko, Jupiter check {date}', issuerRow: 'Official issuer', rwaRow: 'Tokenized asset', issuerCtrl: 'controlled by the official issuer', spSkipStable: 'Not applied: this is an official stablecoin, so buy/sell flow says nothing about rug risk.', spSkipRwa: 'Not applied: {sym} tracks {what} (CoinGecko: “{cat}”), so its buy/sell flow follows that market, not rug risk.', rwaWhat: { commodity: 'a commodity', stock: 'a stock', etf: 'an ETF' },
     exTitle: '🚪 Exit check (Jupiter)', exLine: 'Buy ${a}, sell it right back → you get', exLoss: 'lost on the round trip',
     exNoSell: '⛔ Jupiter found a route to buy but NO route to sell. This token may be impossible to sell.',
     exNoBuy: 'Jupiter found no route to buy this token, so the exit check could not run.',
@@ -81,7 +81,7 @@ const I18N = {
     connected: 'Wallet terhubung', rejected: 'Permintaan ditolak di wallet.', serverErr: 'Server error. Coba lagi sebentar.', invalid: 'Alamat mint Solana tidak valid.', notFound: 'Token tidak ditemukan di CoinGecko (GeckoTerminal) untuk Solana.',
     srcSolana: 'Solana RPC', srcCG: 'CoinGecko', srcBoth: 'CoinGecko + Solana', known: 'Kasus terdokumentasi',
     noSol: 'Wallet Anda butuh sedikit SOL (~0.000005) untuk bayar biaya jaringan.',
-    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber', peerCount: 'stablecoin Solana dengan pola exit ini', peerLib: 'Dibandingkan dengan {n} stablecoin Solana di CoinGecko, cek Jupiter {date}', issuerRow: 'Penerbit resmi', issuerCtrl: 'dikendalikan penerbit resmi', spSkipStable: 'Tidak dihitung: ini stablecoin resmi, jadi arus beli/jual tidak menunjukkan risiko rug.',
+    launchLine: 'Launch', thisToken: 'token ini', launchVenue: 'Cara launch', srcList: 'Sumber', peerCount: 'stablecoin Solana dengan pola exit ini', peerLib: 'Dibandingkan dengan {n} stablecoin Solana di CoinGecko, cek Jupiter {date}', issuerRow: 'Penerbit resmi', rwaRow: 'Aset tokenisasi', issuerCtrl: 'dikendalikan penerbit resmi', spSkipStable: 'Tidak dihitung: ini stablecoin resmi, jadi arus beli/jual tidak menunjukkan risiko rug.', spSkipRwa: 'Tidak dihitung: {sym} mengikuti {what} (CoinGecko: “{cat}”), jadi arus beli/jualnya mengikuti pasar aset itu, bukan risiko rug.', rwaWhat: { commodity: 'komoditas', stock: 'saham', etf: 'ETF' },
     exTitle: '🚪 Cek bisa-keluar (Jupiter)', exLine: 'Beli ${a}, dijual lagi dapat', exLoss: 'hilang saat beli lalu jual',
     exNoSell: '⛔ Jupiter menemukan rute beli tapi TIDAK ADA rute jual. Token ini mungkin tidak bisa dijual.',
     exNoBuy: 'Jupiter tidak menemukan rute untuk membeli token ini, jadi cek bisa-keluar tidak bisa dilakukan.',
@@ -375,7 +375,7 @@ function render(r) {
   const o = r.onchain || {};
   $('onchainBox').innerHTML = o.isMint ? `
     <div>${T('launchVenue')}<b>${esc(r.launch?.label || '—')}</b></div>
-    ${r.issuer ? `<div>${T('issuerRow')}<b style="color:#8ec5ff">${esc(r.issuer.issuer)} · <a href="${esc(safeUrl(r.issuer.source))}" target="_blank" rel="noopener">${esc(r.issuer.symbol)}</a></b></div>` : ''}
+    ${r.issuer ? `<div>${T(r.issuer.kind === 'tokenized' ? 'rwaRow' : 'issuerRow')}<b style="color:#8ec5ff">${esc(r.issuer.issuer)} · <a href="${esc(safeUrl(r.issuer.source))}" target="_blank" rel="noopener">${esc(r.issuer.symbol)}</a></b></div>` : ''}
     <div>${T('program')}<b>${esc(o.program)}</b></div>
     <div>${T('slot')}<b>${o.slot?.toLocaleString('en-US') ?? '-'}</b></div>
     <div>${T('mintAuth')}<b style="color:${o.mintAuthority ? (r.issuer ? '#8ec5ff' : '#ff8a9b') : '#6ee7a0'}">${o.mintAuthority ? esc(short(o.mintAuthority)) + (r.issuer ? ` (${T('issuerCtrl')})` : '') : 'none ✓'}</b></div>
@@ -408,7 +408,15 @@ function renderExit(r) {
 function renderSellPressure(r) {
   const sp = r.sellPressure;
   const box = $('spBox');
-  if (sp?.skipped) { box.innerHTML = `<p class="muted">${T('spSkipStable')}</p>`; return; }
+  if (sp?.skipped) {
+    // the asset class comes from the token's CoinGecko category (r.issuer), so the note always matches what was detected
+    const iss = r.issuer || {};
+    const note = sp.skipped === 'tokenized_asset'
+      ? fmt(T('spSkipRwa'), { sym: esc(iss.symbol || r.token?.symbol || '?'), what: T('rwaWhat')[iss.assetClass] || T('rwaWhat').commodity, cat: esc(iss.category || '?') })
+      : T('spSkipStable');
+    box.innerHTML = `<p class="muted">${note}</p>`;
+    return;
+  }
   if (!sp || (!sp.tradesAnalyzed && !(sp.h6.buys + sp.h6.sells))) { box.innerHTML = `<p class="muted">${T('spNoData')}</p>`; return; }
   // Where the "why counts?" notes go: shared reason once above the windows, otherwise under each window.
   const L = window.spNoteLayout(sp);
