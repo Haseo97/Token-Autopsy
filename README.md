@@ -18,12 +18,14 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 
 ## Why Token Autopsy is different
 
-1. **Historical analogs with sources.** Every scan is matched against 26 real Solana cases (plus 3 archetypes) whose numbers are measured from the CoinGecko API and Solana RPC, and each case cites the sources for what happened. → [TRUMP report: closest analog MELANIA, with 4 sources](https://token-autopsy-beta.vercel.app/?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en)
+Most pre-swap checkers stop at a list of red flags. Token Autopsy also answers: what usually happens to tokens that look like this?
+
+1. **Historical analogs with sources.** Every scan is matched against 26 real Solana cases (LIBRA, HAWK, MELANIA, TRUMP, BONK, WIF, POPCAT, …; plus 3 archetypes) whose numbers are measured from the CoinGecko API and Solana RPC, and each case cites the sources for what happened. → [TRUMP report: closest analog MELANIA, with 4 sources](https://token-autopsy-beta.vercel.app/?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en)
 2. **Catches what a flag list misses.** On CARDS, 54.5% of the supply sits in one program address that isn't a known locker or vesting contract, so it can't be assumed locked and the score is held at least at MEDIUM. → [CARDS report](https://token-autopsy-beta.vercel.app/?address=CARDSccUMFKoPRZxt5vt3ksUbxEFEcnZ3H2pd3dKxYjp&lang=en)
 3. **Risk-gated swap in a Blink.** HIGH and CRITICAL tokens need a ticked risk confirmation before the Jupiter swap, honeypots and tokens with no sell route get no swap button, and Token Autopsy adds no platform fee. → [TRUMP Blink (HIGH risk)](https://token-autopsy-beta.vercel.app/blink?address=6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN&lang=en) · [on-chain proof of a swap made from it](docs/swap-onchain.png)
 4. **Tested, not tuned.** `npm test` replays frozen API responses for 43 real tokens (23 fixed, including 16 stablecoins, and 20 random from CoinGecko trending and new pools) offline, without an API key. Its 492 tests check general rules rather than exact scores: risk floors, stablecoins (detection, depeg, fake look-alikes), unsellable tokens, sell-pressure ratios, program labels and EN/ID text. → [test/score.test.mjs](test/score.test.mjs)
 
-### Screenshots
+## Screenshots
 
 **Opening `/`:** a real autopsy (TRUMP, HIGH risk, closest analog MELANIA) loads instantly with a *Sample demo* badge. Paste any mint to scan your own token.
 
@@ -49,7 +51,6 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 
 ## Table of contents
 
-- [Why](#why)
 - [Features](#features)
 - [How it works](#how-it-works)
   - [Risk score](#risk-score)
@@ -68,10 +69,6 @@ It works as a website, as a **Solana Action / Blink**, and every result can be *
 - [Built for the Long Tail Hackathon — Consumer Apps](#built-for-the-long-tail-hackathon--consumer-apps)
 
 ---
-
-## Why
-
-Most pre-swap checkers stop at a list of red flags (“mint authority: off”, “top 10: 62%”). Token Autopsy also answers *“what usually happens to tokens that look like this?”* It compares the token's feature profile with a library of real Solana cases (LIBRA, HAWK, MELANIA, TRUMP, BONK, WIF, POPCAT, …) and explains the closest matches, including what happened to them and where they trade today.
 
 ## Features
 
