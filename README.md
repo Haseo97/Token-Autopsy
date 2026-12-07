@@ -54,12 +54,10 @@ Most pre-swap checkers stop at a list of red flags. Token Autopsy also answers: 
   - [Historical analog matching](#historical-analog-matching)
 - [How the CoinGecko API is used](#how-the-coingecko-api-is-used)
 - [How Solana is used](#how-solana-is-used)
-- [HTTP API](#http-api)
 - [Languages](#languages)
 - [Project structure](#project-structure)
 - [Getting started (local)](#getting-started-local)
 - [Tests](#tests)
-- [Environment variables](#environment-variables)
 - [Deploying to Vercel (free tier)](#deploying-to-vercel-free-tier)
 - [Limitations](#limitations)
 - [Attribution & disclaimer](#attribution--disclaimer)
@@ -220,7 +218,16 @@ Similarity is `1 − 1.5 × weighted Euclidean distance`, then multiplied by an 
 
 ## How the CoinGecko API is used
 
-CoinGecko is the core data source. Every market, holder, pool and score number in a report comes from the CoinGecko API, mostly its GeckoTerminal on-chain endpoints. The server calls it with a Pro or Demo key (see [Environment variables](#environment-variables)), and the key never reaches the browser.
+CoinGecko is the core data source. Every market, holder, pool and score number in a report comes from the CoinGecko API, mostly its GeckoTerminal on-chain endpoints. The server calls it with a Pro or Demo key (see the table below), and the key never reaches the browser.
+
+| Name | Required | Default | Description |
+|---|---|---|---|
+| `COINGECKO_API_KEY` | yes | — | Your CoinGecko API key. Keep it server-side only. |
+| `COINGECKO_API_TIER` | no | `pro` | `pro` uses `pro-api.coingecko.com` + `x-cg-pro-api-key`; `demo` uses `api.coingecko.com` + `x-cg-demo-api-key`. |
+| `JUPITER_API_KEY` | no | — | Jupiter Developer Platform key, sent as `x-api-key`. Optional; keyless works at 0.5 req/s. |
+| `SOLANA_RPC_URL` | no | `https://api.mainnet-beta.solana.com` | Any mainnet RPC. A free Helius / QuickNode / Triton endpoint is recommended for production because the public RPC is rate-limited. |
+
+Never commit `.env.local`. `.gitignore` already excludes it.
 
 ### Endpoints
 
@@ -270,6 +277,11 @@ Each autopsy also asks Jupiter whether you could actually get out:
 ## How Solana is used
 
 Solana is used to read on-chain truth that market data can't show, and to let users act on a result: share it as a Blink or record it on-chain with their own wallet.
+
+- **Desktop:** any wallet that implements the [Wallet Standard](https://github.com/wallet-standard/wallet-standard) (Phantom, Solflare, Backpack, …) appears in the wallet picker. Older wallets that only inject `window.phantom.solana` / `window.solflare` / `window.solana` are supported as a fallback.
+- **Mobile:** if no wallet is detected, the picker shows deep links that open the site inside the Phantom or Solflare in-app browser.
+- Signing uses `solana:signAndSendTransaction` when the wallet offers it. Otherwise it uses `solana:signTransaction` and relays through `/api/send`.
+- Scanning never needs a wallet. Only recording a result on-chain does, and the wallet needs a tiny amount of SOL for the fee.
 
 ### On-chain reads (Solana mainnet RPC)
 
@@ -329,51 +341,7 @@ https://token-autopsy-beta.vercel.app/blink?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa
 
 It follows the Solana Actions spec. It GETs the Action and renders the icon, title, description, buttons and parameter inputs (text, number, select, checkbox and radio; a parameter shared by several actions, like the risk confirmation, is rendered once), then runs the POST → wallet sign → send flow. For safety it only renders actions served by this origin (`/api/actions/*`). The page also shows a share link, the raw `solana-action:` URL for Blink-enabled wallets, and a “Share on X” button.
 
-### Wallet support
-
-- **Desktop:** any wallet that implements the [Wallet Standard](https://github.com/wallet-standard/wallet-standard) (Phantom, Solflare, Backpack, …) appears in the wallet picker. Older wallets that only inject `window.phantom.solana` / `window.solflare` / `window.solana` are supported as a fallback.
-- **Mobile:** if no wallet is detected, the picker shows deep links that open the site inside the Phantom or Solflare in-app browser.
-- Signing uses `solana:signAndSendTransaction` when the wallet offers it. Otherwise it uses `solana:signTransaction` and relays through `/api/send`.
-- Scanning never needs a wallet. Only recording a result on-chain does, and the wallet needs a tiny amount of SOL for the fee.
-
 ---
-
-## HTTP API
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/autopsy?address=<mint>&lang=en\|id` | Full autopsy JSON (risk, summary, analogs, metrics, holders, GT Score, on-chain mint data) |
-| GET / POST / OPTIONS | `/api/actions/autopsy` | Solana Action (see above) |
-| POST / OPTIONS | `/api/actions/swap?address=<mint>&amount=<SOL>[&confirm=yes]&lang=en\|id` | Swap action: returns an unsigned, fee-free Jupiter swap transaction (v0). GET redirects to the autopsy Action. |
-| GET | `/blink?address=<mint>&lang=en\|id` | Built-in Blink viewer for the Action |
-| GET | `/api/card?s=<score>&k=<LOW\|MEDIUM\|HIGH\|CRITICAL>&sym=<symbol>[&a=<analog>&o=<outcome>]&lang=en\|id` | SVG share card. The Blink icon shows only the risk score; the optional analog line uses neutral words. |
-| GET | `/api/history?wallet=<pubkey>` | Autopsy memos previously recorded by a wallet |
-| POST | `/api/send` | Relays a wallet-signed transaction (`{ "transaction": "<base64>" }`) for wallets without `signAndSendTransaction` |
-
-Shortened `/api/autopsy` response for LIBRA (values from a live call; market values change over time):
-
-```json
-{
-  "address": "Bo9jh3wsmcC2AjakLWzNmKJ3SgtZmXEcSaW7L2FAvUsU",
-  "lang": "en",
-  "token": { "name": "LIBRA", "symbol": "LIBRA", "image": "…" },
-  "risk": {
-    "value": 55, "levelKey": "HIGH", "level": "HIGH",
-    "factors": [{ "points": 18, "severity": "high", "title": "Top 10 holders (excl. LP) own 78.3%", "human": "Very concentrated ownership — big dump risk.", "source": "coingecko+solana" }]
-  },
-  "summary": "📁 This token is in our case library: LIBRA (2025-02) — … Given its current state, the closest historical pattern is TRUMP (2025-01, faded after its peak) — 56% similar. …",
-  "analogSummary": "Given its current state, the closest historical pattern is TRUMP …",
-  "knownCase": { "symbol": "LIBRA", "outcome": "rug", "reason": "…" },
-  "analogs": [{ "symbol": "TRUMP", "similarity": 56, "baseSimilarity": 56, "concentrationGap": null, "outcome": "bleed", "outcomeWord": "faded after its peak", "headline": "…", "traits": { "same": ["…"], "diff": ["…"] }, "now": { "priceUsd": 0.0282, "fromAth": -98.6 } }],
-  "sellPressure": { "pool": { "name": "LIBRA / SOL" }, "tradesAnalyzed": 30, "coverageHours": 24, "h1": { "ratio": 0.5, "ratioBy": "count", "sells": 4, "buys": 8 }, "h6": { "…": "…" }, "topHolderSellers": [], "developerSold": null },
-  "exit": { "status": "ok", "amountUsd": 100, "backUsd": 98.08, "lossPct": 1.92, "buyRoute": ["…"], "sellRoute": ["…"] },
-  "metrics": { "priceUsd": 0.00142, "marketCapUsd": 427015, "liquidityUsd": 393874, "liqToMcap": 0.92, "volume24hUsd": 69.5, "ageText": "22 months" },
-  "ath": { "usd": 0.7529, "date": "2025-02-17T08:40:47.000Z", "fromAthPct": -99.81 },
-  "gt": { "score": 42.2, "details": { "pool": 42.857, "transaction": 0, "creation": 100, "info": 100, "holders": 75 } },
-  "holders": { "count": 21547, "top10": 98.78, "top10ExLP": 78.34, "lpPct": 20.43, "programPct": 52.43, "top": ["…"] },
-  "onchain": { "program": "SPL Token", "mintAuthority": null, "freezeAuthority": null, "extensions": [] }
-}
-```
 
 ## Languages
 
@@ -488,17 +456,6 @@ npm test
 ```
 
 API keys travel only in request headers and are never written; the builder refuses to save a file that looks like it contains a key.
-
-## Environment variables
-
-| Name | Required | Default | Description |
-|---|---|---|---|
-| `COINGECKO_API_KEY` | yes | — | Your CoinGecko API key. Keep it server-side only. |
-| `COINGECKO_API_TIER` | no | `pro` | `pro` uses `pro-api.coingecko.com` + `x-cg-pro-api-key`; `demo` uses `api.coingecko.com` + `x-cg-demo-api-key`. |
-| `JUPITER_API_KEY` | no | — | Jupiter Developer Platform key, sent as `x-api-key`. Optional; keyless works at 0.5 req/s. |
-| `SOLANA_RPC_URL` | no | `https://api.mainnet-beta.solana.com` | Any mainnet RPC. A free Helius / QuickNode / Triton endpoint is recommended for production because the public RPC is rate-limited. |
-
-Never commit `.env.local`. `.gitignore` already excludes it.
 
 ## Deploying to Vercel (free tier)
 
