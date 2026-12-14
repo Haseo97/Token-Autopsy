@@ -15,10 +15,13 @@
     const done = () => { el.textContent = String(final); if (onFrame) onFrame(1); };
     if (reduced() || final === 0 || document.hidden) return done();
     const t0 = performance.now();
+    const lo = Math.min(0, final), hi = Math.max(0, final);
     const step = (now) => {
-      const p = Math.min(1, (now - t0) / ms);
+      // rAF passes the frame's start time, which can be slightly *before* t0: clamp, or a negative p
+      // makes the cubic ease negative and the number dips below 0 (e.g. "-5" on the way to 26)
+      const p = Math.min(1, Math.max(0, (now - t0) / ms));
       const e = 1 - Math.pow(1 - p, 3); // ease-out cubic, no overshoot
-      el.textContent = String(Math.round(final * e));
+      el.textContent = String(Math.min(hi, Math.max(lo, Math.round(final * e))));
       if (onFrame) onFrame(e);
       if (p < 1) el._motionRaf = requestAnimationFrame(step);
     };

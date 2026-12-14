@@ -503,3 +503,61 @@ describe('Demo key: top_holders and holders_chart refused → report still rende
     }
   });
 });
+
+// ------------------------------------------------------------------ score count-up stays inside 0..target
+describe('Motion.countUp: the number shown during the animation stays within 0..target (and 0..100 for scores)', () => {
+  // A tiny clock + rAF queue. rAF timestamps may be earlier than performance.now() at start (real browsers pass the
+  // frame's start time), which is what made the gauge flash "-5/100" when going from TRUMP 57 to Fartcoin 26.
+  function run(sequence, opts = {}) {
+    let clock = 1000;
+    const rafs = [], timers = [];
+    const el = { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+    const seen = [];
+    const ctx = {
+      matchMedia: () => ({ matches: false }), document: { hidden: false, addEventListener() {} },
+      performance: { now: () => clock },
+      requestAnimationFrame: (cb) => { rafs.push(cb); return rafs.length; }, cancelAnimationFrame: () => {},
+      setTimeout: (fn, ms) => { timers.push({ fn, at: clock + ms }); return timers.length; }, clearTimeout: () => {},
+    };
+    ctx.window = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'public', 'motion.js'), 'utf8'), ctx);
+    const record = () => seen.push(el.textContent);
+    for (const target of sequence) {
+      ctx.Motion.countUp(el, target, 600);
+      record();
+      // frames: first one stamped 40 ms *before* the start, then every 16 ms up to the end
+      const frames = [-40, -20, 0, ...Array.from({ length: 40 }, (_, i) => 16 * (i + 1))];
+      const start = clock;
+      for (const dt of frames) {
+        const cb = rafs.shift();
+        if (!cb) break;
+        clock = start + Math.max(0, dt);
+        cb(start + dt);
+        record();
+        if (opts.switchEarly && dt >= 96) break; // user switches token mid-animation
+      }
+      rafs.length = 0;
+    }
+    return { seen, el };
+  }
+  it('TRUMP 57 → Fartcoin 26 → POPCAT → LIBRA: never below 0, never above the target, ends on the target', () => {
+    for (const switchEarly of [false, true]) {
+      const seq = [57, 26, 34, 51, 0, 100, 1];
+      const { seen, el } = run(seq, { switchEarly });
+      for (const v of seen) {
+        const n = Number(v);
+        assert.ok(Number.isInteger(n) && n >= 0 && n <= 100, `shown "${v}" (switchEarly=${switchEarly})`);
+      }
+      assert.ok(!seen.some((v) => v.startsWith('-')), 'negative number shown');
+      if (!switchEarly) assert.equal(el.textContent, '1');
+    }
+  });
+  it('each frame stays within 0..target for every score 0–100', () => {
+    for (let target = 0; target <= 100; target++) {
+      const { seen } = run([target]);
+      assert.ok(seen.every((v) => Number(v) >= 0 && Number(v) <= target), `target ${target}: ${seen.join(',')}`);
+      assert.equal(seen.at(-1), String(target));
+    }
+  });
+});
