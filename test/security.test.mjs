@@ -60,7 +60,9 @@ async function withFixture(fx, fn, patch = null) {
     if (!patch) return r;
     const u = String(typeof url === 'string' ? url : url.url);
     const j = await r.json();
-    return new Response(JSON.stringify(patch(u, j) ?? j), { status: r.status, headers: { 'content-type': 'application/json' } });
+    const out = patch(u, j) ?? j;
+    if (out instanceof Response) return out; // a patch may replace the whole response (e.g. a 401)
+    return new Response(JSON.stringify(out), { status: r.status, headers: { 'content-type': 'application/json' } });
   };
   try { return await fn(() => calls); } finally { rp.restore(); unfreeze(); clearCache(); }
 }
@@ -444,4 +446,60 @@ describe('UI: the sell-pressure note matches the asset detected from CoinGecko (
       if (label !== 'PYUSD') assert.doesNotMatch(sp, /stablecoin/i, 'stablecoin text on a tokenized asset');
     });
   }
+});
+
+// ------------------------------------------------------------------ Demo key: holder endpoints refused (401/403)
+describe('Demo key: top_holders and holders_chart refused → report still renders, holder split shows "unavailable", score unchanged by the UI', () => {
+  const HOLDER_EP = /\/(top_holders|holders_chart)/;
+  for (const status of [401, 403]) {
+    const demo = (u) => (HOLDER_EP.test(u)
+      ? new Response(JSON.stringify({ status: { error_code: 10005, error_message: 'You may need an Analyst plan or above.' } }), { status, headers: { 'content-type': 'application/json' } })
+      : undefined);
+    for (const label of ['Bonk', 'LIBRA']) for (const lang of ['en', 'id']) {
+      it(`${label} (${lang}, ${status})`, async () => {
+        const fx = fixture(label);
+        const res = await withFixture(fx, () => call(autopsyApi, { query: { address: fx.address, lang } }), demo);
+        assert.equal(res.status, 200, 'report failed');
+        const r = res.json;
+        assert.ok(Number.isInteger(r.risk.value) && r.risk.value >= 0 && r.risk.value <= 100, 'no score');
+        assert.ok(r.exit && r.exit.status, 'no exit check');
+        assert.ok(r.metrics && 'liquidityUsd' in r.metrics, 'no liquidity');
+        assert.ok(r.analogs.length > 0, 'no analogs');
+        assert.equal(r.holders.top.length, 0, 'mock did not apply');
+
+        const env = fakeDom(ORIGIN, `?lang=${lang}`);
+        load(env, 'motion.js'); load(env, 'sp-layout.js'); load(env, 'app.js');
+        env.ctx.__r = r;
+        vm.runInContext(`lang = ${JSON.stringify(lang)}; render(__r)`, env.ctx);
+        const html = (id) => env.writes.filter((w) => w.id === id && w.prop === 'innerHTML').pop()?.value || '';
+        const stats = html('holderStats');
+        const unavail = lang === 'id' ? 'tidak tersedia' : 'unavailable';
+        const row = (key) => (stats.match(new RegExp(`${key}<b>(.*?)</b>`)) || [])[1] || '';
+        const L = lang === 'id'
+          ? ['Top 10 di luar LP', 'Top 10: wallet biasa \\(cek on-chain\\)', 'Top 10: PDA/program non-LP', 'LP pool \\(label CoinGecko\\)']
+          : ['Top 10 excl\\. LP', 'Top 10: regular wallets \\(on-chain\\)', 'Top 10: PDA/program non-LP', 'LP pool \\(CoinGecko label\\)'];
+        for (const k of L) {
+          const v = row(k);
+          assert.ok(v.includes(unavail), `${k}: "${v}" is not "${unavail}"`);
+          assert.doesNotMatch(v, /\d+(\.\d+)?%/, `${k}: shows a number (${v})`);
+        }
+        assert.match(html('spBox'), new RegExp(lang === 'id' ? 'Data top holder tidak tersedia' : 'Top holder data unavailable'));
+        assert.doesNotMatch(html('spBox'), lang === 'id' ? /Tidak ada top holder yang menjual/ : /No top holder sold/);
+      });
+    }
+  }
+  it('with the holder list present the split stays numeric (no "unavailable")', async () => {
+    for (const label of ['Bonk', 'LIBRA']) {
+      const fx = fixture(label);
+      const r = (await withFixture(fx, () => call(autopsyApi, { query: { address: fx.address, lang: 'en' } }))).json;
+      assert.ok(r.holders.top.length > 0);
+      const env = fakeDom(ORIGIN, '?lang=en');
+      load(env, 'motion.js'); load(env, 'sp-layout.js'); load(env, 'app.js');
+      env.ctx.__r = r;
+      vm.runInContext('lang = "en"; render(__r)', env.ctx);
+      const stats = env.writes.filter((w) => w.id === 'holderStats' && w.prop === 'innerHTML').pop().value;
+      assert.doesNotMatch(stats, /unavailable/, label);
+      assert.match(stats, /LP pool \(CoinGecko label\)<b>\d+\.\d%<\/b>/, label);
+    }
+  });
 });

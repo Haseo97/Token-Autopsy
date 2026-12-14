@@ -26,7 +26,7 @@ const I18N = {
     analogLike: '{sim}% like {sym} ({date}) — {word}', analogGeneric: 'the closest real case, and why it played out',
     disclaimer: 'Not financial advice. Analogs are historical patterns, not buy or sell signals. Case facts come from cited public sources; case numbers are measured from CoinGecko and Solana.',
     similarity: 'similarity', same: 'In common:', diff: 'Differences:', now: 'Now', fromAth: 'from ATH', chart: 'chart', archetypeNow: 'Composite pattern from many real cases.',
-    totalHolders: 'Total holders', top10All: 'Top 10 (all addresses)', top10ExLP: 'Top 10 excl. LP', top10Wallet: 'Top 10: regular wallets (on-chain)', top10Prog: 'Top 10: PDA/program non-LP', devHold: 'Developer holding', lpPool: 'LP pool (CoinGecko label)', noHolders: 'Top holder list not available.', rest: 'Rest',
+    totalHolders: 'Total holders', top10All: 'Top 10 (all addresses)', top10ExLP: 'Top 10 excl. LP', top10Wallet: 'Top 10: regular wallets (on-chain)', top10Prog: 'Top 10: PDA/program non-LP', devHold: 'Developer holding', lpPool: 'LP pool (CoinGecko label)', noHolders: 'Top holder list not available.', unavail: 'unavailable', spHoldersUnavail: 'Top holder data unavailable, so top holder selling could not be checked.', rest: 'Rest',
     price: 'Price', mcap: 'Market cap', liq: 'Liquidity (all pools)', liqMcap: 'Liquidity / mcap', vol: '24h volume', chg: '24h price', age: 'Oldest pool age', bs: 'Buys / sells 24h', ath: 'ATH (CoinGecko)', fromAthL: 'From ATH',
     honeypot: 'Honeypot', verified: '✅ GT verified', program: 'Program', slot: 'Slot read', mintAuth: 'Mint authority', freezeAuth: 'Freeze authority', exts: 'Extensions', supply: 'Supply', cantRead: 'Could not read the mint account',
     preparing: 'Preparing Memo transaction…', approve: 'Approve the transaction in your wallet…', recorded: '✅ Recorded on-chain:', noHistory: 'No on-chain autopsies from this wallet yet.',
@@ -73,7 +73,7 @@ const I18N = {
     analogLike: 'mirip {sym} ({date}) {sim}% — {word}', analogGeneric: 'kasus nyata terdekat, dan kenapa hasilnya begitu',
     disclaimer: 'Bukan nasihat keuangan. Analog adalah pola historis, bukan sinyal beli atau jual. Fakta kasus berasal dari sumber publik yang dikutip; angka kasus diukur dari CoinGecko dan Solana.',
     similarity: 'kemiripan', same: 'Kesamaan:', diff: 'Perbedaan:', now: 'Sekarang', fromAth: 'dari ATH', chart: 'chart', archetypeNow: 'Pola gabungan dari banyak kasus nyata.',
-    totalHolders: 'Total holder', top10All: 'Top 10 (semua alamat)', top10ExLP: 'Top 10 di luar LP', top10Wallet: 'Top 10: wallet biasa (cek on-chain)', top10Prog: 'Top 10: PDA/program non-LP', devHold: 'Developer holding', lpPool: 'LP pool (label CoinGecko)', noHolders: 'Daftar top holder tidak tersedia.', rest: 'Sisanya',
+    totalHolders: 'Total holder', top10All: 'Top 10 (semua alamat)', top10ExLP: 'Top 10 di luar LP', top10Wallet: 'Top 10: wallet biasa (cek on-chain)', top10Prog: 'Top 10: PDA/program non-LP', devHold: 'Developer holding', lpPool: 'LP pool (label CoinGecko)', noHolders: 'Daftar top holder tidak tersedia.', unavail: 'tidak tersedia', spHoldersUnavail: 'Data top holder tidak tersedia, jadi penjualan oleh top holder tidak bisa dicek.', rest: 'Sisanya',
     price: 'Harga', mcap: 'Market cap', liq: 'Likuiditas (total pool)', liqMcap: 'Likuiditas / mcap', vol: 'Volume 24j', chg: 'Harga 24j', age: 'Umur pool tertua', bs: 'Beli / jual 24j', ath: 'ATH (CoinGecko)', fromAthL: 'Dari ATH',
     honeypot: 'Honeypot', verified: '✅ GT verified', program: 'Program', slot: 'Slot dibaca', mintAuth: 'Mint authority', freezeAuth: 'Freeze authority', exts: 'Extensions', supply: 'Supply', cantRead: 'Tidak bisa membaca mint account',
     preparing: 'Menyiapkan transaksi Memo…', approve: 'Setujui transaksi di wallet Anda…', recorded: '✅ Tercatat on-chain:', noHistory: 'Belum ada autopsi on-chain dari wallet ini.',
@@ -340,14 +340,18 @@ function render(r) {
   const segs = [['top_10', 'Top 10', '#ef4444'], ['11_20', '11–20', '#f97316'], ['21_40', '21–40', '#eab308'], ['rest', T('rest'), '#22c55e']];
   $('distBar').innerHTML = segs.map(([k, , col]) => `<div style="width:${Number(d[k] || 0)}%;background:${col}"></div>`).join('');
   $('distLegend').innerHTML = segs.map(([k, l, col]) => `<span><i style="background:${col}"></i>${l}: ${pct(Number(d[k]))}</span>`).join('');
+  // Without the top holder list (CoinGecko top_holders failed, e.g. a Demo key) the LP / program / wallet split is
+  // unknown: show "unavailable" instead of the 0% placeholders the server falls back to.
+  const noTop = !(r.holders.top || []).length;
+  const split = (v) => (noTop ? `<span class="muted">${T('unavail')}</span>` : pct(v));
   $('holderStats').innerHTML = `
     <div>${T('totalHolders')}<b>${r.holders.count?.toLocaleString('en-US') ?? 'n/a'}</b></div>
     <div>${T('top10All')}<b>${pct(r.holders.top10)}</b></div>
-    <div>${T('top10ExLP')}<b>${pct(r.holders.top10ExLP)}</b></div>
-    <div>${T('top10Wallet')}<b>${pct(r.holders.walletPct)}</b></div>
-    <div>${T('top10Prog')}<b>${pct(r.holders.programPct)}</b></div>
+    <div>${T('top10ExLP')}<b>${split(r.holders.top10ExLP)}</b></div>
+    <div>${T('top10Wallet')}<b>${split(r.holders.walletPct)}</b></div>
+    <div>${T('top10Prog')}<b>${split(r.holders.programPct)}</b></div>
     <div>${T('devHold')}<b>${pct(r.holders.devPct)}</b></div>
-    <div>${T('lpPool')}<b>${pct(r.holders.lpPct)}</b></div>`;
+    <div>${T('lpPool')}<b>${split(r.holders.lpPct)}</b></div>`;
   $('holdersTbl').innerHTML = r.holders.top.length
     ? r.holders.top.map((h) => `<tr><td>#${esc(h.rank)}</td><td><a href="https://solscan.io/account/${encodeURIComponent(h.address)}" target="_blank" rel="noopener"><code>${esc(short(h.address))}</code></a> ${h.label ? `<span class="tag">${esc(h.label)}</span>` : ''} ${h.kind === 'program' ? '<span class="tag prog">program</span>' : ''} ${(r.sellPressure?.topHolderSellers || []).some((s) => s.address === h.address) ? `<span class="tag sold">${T('spSoldTag')}</span>` : ''}</td><td>${pct(h.pct, 2)}</td></tr>`).join('')
     : `<tr><td class="muted">${T('noHolders')}</td></tr>`;
@@ -441,7 +445,7 @@ function renderSellPressure(r) {
   box.innerHTML = `${notes(L.top)}${row(sp.h1, T('spH1'), 'h1')}${row(sp.h6, T('spH6'), 'h6')}
     <div class="sp-holders"><b>${T('spHolders')}</b>${hs.length
       ? `<ul>${hs.slice(0, 5).map((h) => `<li><a href="https://solscan.io/account/${encodeURIComponent(h.address)}" target="_blank" rel="noopener">#${esc(h.rank)} <code>${esc(short(h.address))}</code></a> — ${usd(h.soldUsd)} (${Number(h.sells)}×)</li>`).join('')}</ul>`
-      : `<p class="muted small">${T('spNoHolderSells')}</p>`}
+      : `<p class="muted small">${T((r.holders?.top || []).length ? 'spNoHolderSells' : 'spHoldersUnavail')}</p>`}
       ${sp.developerSold ? `<p class="bad small">⚠️ ${T('spDev')}: ${usd(sp.developerSold.usd)}</p>` : ''}</div>
     <p class="muted small">${T('spSource').replace('{pool}', esc(sp.pool?.name || '?'))}</p>`;
 }
