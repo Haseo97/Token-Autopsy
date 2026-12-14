@@ -406,7 +406,10 @@ git clone https://github.com/Haseo97/Token-Autopsy.git token-autopsy
 cd token-autopsy
 cp .env.example .env.local  # then set COINGECKO_API_KEY
 npm run dev                 # http://localhost:3000
+npm test                    # run tests
 ```
+
+Using a free CoinGecko Demo key? Also set `COINGECKO_API_TIER=demo`.
 
 Example addresses to try:
 
